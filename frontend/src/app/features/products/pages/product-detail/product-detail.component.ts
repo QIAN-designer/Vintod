@@ -2,6 +2,7 @@ import { Component, OnInit, inject, Input, signal, computed } from '@angular/cor
 import { CommonModule, CurrencyPipe, DecimalPipe } from '@angular/common';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { ProductService } from '../../../../core/services/product.service';
+import { CartService } from '../../../../core/services/cart.service';
 import { AuthStore } from '../../../../core/auth/auth.store';
 import { ProductLikeButtonComponent } from '../../components/product-like-button/product-like-button.component';
 import { UserReviewsComponent } from '../../../../shared/components/user-reviews/user-reviews.component';
@@ -19,6 +20,7 @@ export interface ProductDetailItem {
   size: string;
   color?: string;
   stock?: number;
+  primaryVariantId?: string;
   status?: string;
   likesCount?: number;
   createdAt?: string | Date;
@@ -313,15 +315,26 @@ export interface ProductDetailItem {
               </div>
 
               <!-- Barra de Acciones Inferiores -->
-              <div class="flex items-center gap-3 mt-auto pt-4 border-t border-slate-100 dark:border-stone-800">
-                <!-- Botón Principal "Comprar ahora" -->
+              <div class="flex flex-wrap items-center gap-3 mt-auto pt-4 border-t border-slate-100 dark:border-stone-800">
+                <!-- Botón "Añadir al carrito" -->
+                <button
+                  type="button"
+                  (click)="handleAddToCart()"
+                  [disabled]="addingToCart() || !prod.primaryVariantId"
+                  class="flex-1 rounded-full bg-[#007782] hover:bg-[#005f69] active:scale-[0.99] text-white font-semibold py-3.5 px-5 transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer text-sm sm:text-base disabled:opacity-50"
+                >
+                  <span class="material-symbols-outlined text-[20px]">add_shopping_cart</span>
+                  <span>{{ addingToCart() ? 'Añadiendo...' : 'Añadir al carrito' }}</span>
+                </button>
+
+                <!-- Botón Secundario "Comprar ahora" -->
                 <button
                   type="button"
                   (click)="handleBuyNow()"
-                  class="flex-1 rounded-full bg-[#007782] hover:bg-[#005f69] active:scale-[0.99] text-white font-semibold py-3.5 px-6 transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer text-sm sm:text-base"
+                  class="rounded-full border border-[#007782] text-[#007782] dark:text-[#4db8c4] dark:border-[#4db8c4] hover:bg-[#007782]/10 active:scale-[0.99] font-semibold py-3.5 px-5 transition-all flex items-center justify-center gap-2 cursor-pointer text-sm sm:text-base"
                 >
                   <span class="material-symbols-outlined text-[20px]">shopping_bag</span>
-                  <span>Comprar ahora</span>
+                  <span class="hidden sm:inline">Comprar ahora</span>
                 </button>
 
                 <!-- Componente de Like (solo en Shop Details) -->
@@ -360,12 +373,14 @@ export class ProductDetailComponent implements OnInit {
   @Input() slug?: string;
 
   private productService = inject(ProductService);
+  private cartService = inject(CartService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   authStore = inject(AuthStore);
 
   product = signal<ProductDetailItem | null>(null);
   activeImageIndex = signal<number>(0);
+  addingToCart = signal<boolean>(false);
   loading = signal<boolean>(true);
   error = signal<string | null>(null);
 
@@ -516,6 +531,7 @@ export class ProductDetailComponent implements OnInit {
       size: primaryVariant?.size || raw.size || 'M',
       color: primaryVariant?.color || raw.color || '',
       stock: primaryVariant?.stock ?? raw.stock ?? 1,
+      primaryVariantId: primaryVariant?.id || primaryVariant?._id,
       status: raw.status || 'available',
       likesCount: raw.likesCount ?? 0,
       createdAt: raw.createdAt,
@@ -556,6 +572,65 @@ export class ProductDetailComponent implements OnInit {
     const total = this.imagesList().length;
     if (total <= 1) return;
     this.activeImageIndex.set((current + 1) % total);
+  }
+
+  handleAddToCart() {
+    if (!this.authStore.isAuthenticated()) {
+      const currentUrl = this.router.url;
+      Swal.fire({
+        title: 'Inicia sesión para continuar',
+        text: 'Debes iniciar sesión para añadir prendas a tu carrito.',
+        icon: 'info',
+        showCancelButton: true,
+        confirmButtonColor: '#007782',
+        cancelButtonColor: '#64748b',
+        confirmButtonText: 'Iniciar sesión',
+        cancelButtonText: 'Cancelar'
+      }).then((result) => {
+        if (result.isConfirmed) {
+          this.router.navigate(['/login'], { queryParams: { returnUrl: currentUrl } });
+        }
+      });
+      return;
+    }
+
+    if (this.isOwner()) {
+      Swal.fire({
+        title: 'Es tu propia prenda',
+        text: 'No puedes añadir al carrito una prenda que tú mismo has publicado.',
+        icon: 'warning',
+        confirmButtonColor: '#007782',
+        confirmButtonText: 'Entendido'
+      });
+      return;
+    }
+
+    const variantId = this.product()?.primaryVariantId;
+    if (!variantId || this.addingToCart()) return;
+
+    this.addingToCart.set(true);
+    this.cartService.addItem(variantId, 1).subscribe({
+      next: () => {
+        this.addingToCart.set(false);
+        Swal.fire({
+          icon: 'success',
+          title: 'Añadido al carrito',
+          text: 'La prenda se ha añadido correctamente a tu carrito.',
+          showCancelButton: true,
+          confirmButtonColor: '#007782',
+          cancelButtonColor: '#64748b',
+          confirmButtonText: 'Ver carrito',
+          cancelButtonText: 'Seguir viendo'
+        }).then((res) => {
+          if (res.isConfirmed) {
+            this.router.navigate(['/cart']);
+          }
+        });
+      },
+      error: () => {
+        this.addingToCart.set(false);
+      }
+    });
   }
 
   handleBuyNow() {

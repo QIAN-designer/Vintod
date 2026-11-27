@@ -65,6 +65,12 @@ export const routes: Routes = [
         path: 'favorites',
         canActivate: [authGuard],
         loadComponent: () => import('./features/favorites/favorites.component').then(m => m.FavoritesComponent)
+      },
+      // Ruta privada de Carrito de compra
+      {
+        path: 'cart',
+        canActivate: [authGuard],
+        loadComponent: () => import('./features/cart/cart.component').then(m => m.CartComponent)
       }
     ]
   },

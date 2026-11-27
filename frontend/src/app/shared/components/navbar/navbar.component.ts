@@ -1,9 +1,10 @@
-import { Component, inject, signal } from "@angular/core";
+import { Component, effect, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router, RouterLink, RouterLinkActive } from "@angular/router";
 import Swal from "sweetalert2";
 import { AuthService } from "../../../core/auth/auth.service";
 import { AuthStore } from "../../../core/auth/auth.store";
+import { CartService } from "../../../core/services/cart.service";
 import { ThemeToggleComponent } from "../theme-toggle/theme-toggle.component";
 
 @Component({
@@ -89,6 +90,24 @@ import { ThemeToggleComponent } from "../theme-toggle/theme-toggle.component";
                         title="Mis favoritos"
                     >
                         <span class="material-symbols-outlined text-[20px]">favorite</span>
+                    </a>
+
+                    <!-- Botón de Carrito -->
+                    <a
+                        routerLink="/cart"
+                        routerLinkActive="!text-[#007782] dark:!text-[#4db8c4] bg-[#007782]/10 dark:bg-[#007782]/25"
+                        class="w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-stone-800 text-slate-600 dark:text-stone-300 hover:text-[#007782] dark:hover:text-[#4db8c4] flex items-center justify-center transition-colors relative cursor-pointer"
+                        aria-label="Mi carrito"
+                        title="Mi carrito"
+                    >
+                        <span class="material-symbols-outlined text-[20px]">shopping_cart</span>
+                        @if (cartService.totalItems() > 0) {
+                            <span
+                                class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#007782] text-white text-[10px] font-extrabold flex items-center justify-center shadow-2xs"
+                            >
+                                {{ cartService.totalItems() }}
+                            </span>
+                        }
                     </a>
 
                     <!-- Icono de Notificaciones -->
@@ -215,11 +234,22 @@ import { ThemeToggleComponent } from "../theme-toggle/theme-toggle.component";
 })
 export class NavbarComponent {
     authStore = inject(AuthStore);
+    cartService = inject(CartService);
     private authService = inject(AuthService);
     private router = inject(Router);
 
     searchTerm = "";
     isMenuOpen = signal<boolean>(false);
+
+    constructor() {
+        effect(() => {
+            if (this.authStore.isAuthenticated()) {
+                this.cartService.loadCart().subscribe({ error: () => {} });
+            } else {
+                this.cartService.resetLocalCart();
+            }
+        });
+    }
 
     onSearch(): void {
         const term = this.searchTerm.trim();

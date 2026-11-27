@@ -1,0 +1,169 @@
+const AppError = require('./utils/appError');
+const cartRepo = require('../repos/cart.repo');
+
+const formatCart = (cart) => {
+  const items = (cart.items || []).map((item) => {
+    const variant = item.variant;
+    const product = variant?.product;
+    const coverImg =
+      variant?.images?.find((img) => img.isCover)?.url ||
+      variant?.images?.[0]?.url ||
+      null;
+
+    return {
+      id: item.id,
+      id_cart: item.id_cart,
+      id_variant: item.id_variant,
+      quantity: item.quantity,
+      price: item.price,
+      subtotal: Number((item.quantity * item.price).toFixed(2)),
+      variant: variant
+        ? {
+            id: variant.id,
+            size: variant.size,
+            color: variant.color,
+            condition: variant.condition,
+            price: variant.price,
+            stock: variant.stock,
+            image: coverImg,
+          }
+        : null,
+      product: product
+        ? {
+            id: product.id,
+            title: product.title,
+            slug: product.slug,
+            status: product.status,
+            brand: product.brand?.name || 'Vintage',
+            category: product.category?.name || '',
+            seller: {
+              id: product.seller?.id || product.sellerId,
+              username:
+                product.seller?.profile?.username ||
+                product.seller?.email?.split('@')[0] ||
+                'vendedor',
+              avatarUrl: product.seller?.profile?.avatarUrl || null,
+            },
+          }
+        : null,
+    };
+  });
+
+  return {
+    id: cart.id,
+    id_user: cart.id_user,
+    total_price: cart.total_price,
+    total_items: cart.total_items,
+    updatedAt: cart.updatedAt,
+    items,
+  };
+};
+
+const getMyCart = async (userId) => {
+  const cart = await cartRepo.findOrCreateCartByUserId(userId);
+  return formatCart(cart);
+};
+
+const addItem = async (userId, { id_variant, quantity = 1 }) => {
+  const variant = await cartRepo.findVariantWithProduct(id_variant);
+  if (!variant || !variant.isActive || !variant.product || !variant.product.isActive || variant.product.deletedAt) {
+    throw new AppError('La variante del producto no existe o no está disponible.', 404);
+  }
+
+  if (variant.product.status !== 'available') {
+    throw new AppError('Esta prenda ya no está disponible para añadir al carrito.', 400);
+  }
+
+  if (variant.product.sellerId === userId) {
+    throw new AppError('No puedes añadir tus propias prendas al carrito.', 400);
+  }
+
+  if (variant.stock < 1) {
+    throw new AppError('Esta prenda no tiene stock disponible.', 400);
+  }
+
+  const cart = await cartRepo.findOrCreateCartByUserId(userId);
+  const existingItem = await cartRepo.findCartItem(cart.id, id_variant);
+
+  const newQuantity = existingItem ? existingItem.quantity + quantity : quantity;
+  if (newQuantity > variant.stock) {
+    throw new AppError(
+      `No hay suficiente stock disponible (stock máximo: ${variant.stock}).`,
+      400
+    );
+  }
+
+  if (existingItem) {
+    await cartRepo.updateCartItem(cart.id, id_variant, {
+      quantity: newQuantity,
+      price: variant.price,
+    });
+  } else {
+    await cartRepo.createCartItem({
+      id_cart: cart.id,
+      id_variant,
+      quantity: newQuantity,
+      price: variant.price,
+    });
+  }
+
+  const updatedCart = await cartRepo.recalculateCartTotals(cart.id);
+  return formatCart(updatedCart);
+};
+
+const updateItemQuantity = async (userId, variantId, quantity) => {
+  const cart = await cartRepo.findOrCreateCartByUserId(userId);
+  const existingItem = await cartRepo.findCartItem(cart.id, variantId);
+
+  if (!existingItem) {
+    throw new AppError('Este producto no se encuentra en tu carrito.', 404);
+  }
+
+  const variant = await cartRepo.findVariantWithProduct(variantId);
+  if (!variant || !variant.isActive || !variant.product || variant.product.deletedAt) {
+    throw new AppError('La variante ya no está disponible.', 404);
+  }
+
+  if (quantity > variant.stock) {
+    throw new AppError(
+      `No hay suficiente stock disponible (stock máximo: ${variant.stock}).`,
+      400
+    );
+  }
+
+  await cartRepo.updateCartItem(cart.id, variantId, {
+    quantity,
+    price: variant.price,
+  });
+
+  const updatedCart = await cartRepo.recalculateCartTotals(cart.id);
+  return formatCart(updatedCart);
+};
+
+const removeItem = async (userId, variantId) => {
+  const cart = await cartRepo.findOrCreateCartByUserId(userId);
+  const existingItem = await cartRepo.findCartItem(cart.id, variantId);
+
+  if (!existingItem) {
+    throw new AppError('Este producto no se encuentra en tu carrito.', 404);
+  }
+
+  await cartRepo.deleteCartItem(cart.id, variantId);
+  const updatedCart = await cartRepo.recalculateCartTotals(cart.id);
+  return formatCart(updatedCart);
+};
+
+const clearCart = async (userId) => {
+  const cart = await cartRepo.findOrCreateCartByUserId(userId);
+  await cartRepo.clearCartItems(cart.id);
+  const updatedCart = await cartRepo.recalculateCartTotals(cart.id);
+  return formatCart(updatedCart);
+};
+
+module.exports = {
+  getMyCart,
+  addItem,
+  updateItemQuantity,
+  removeItem,
+  clearCart,
+};
