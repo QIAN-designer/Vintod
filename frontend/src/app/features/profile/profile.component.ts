@@ -13,6 +13,7 @@ import {
   UserReviewsComponent,
   ReviewStatsEvent,
 } from '../../shared/components/user-reviews/user-reviews.component';
+import { ProfileLocationMapComponent } from '../../shared/components/profile-location-map/profile-location-map.component';
 
 type ProfileTab = 'listings' | 'reviews';
 
@@ -26,6 +27,7 @@ type ProfileTab = 'listings' | 'reviews';
     DecimalPipe,
     ProductCardComponent,
     UserReviewsComponent,
+    ProfileLocationMapComponent,
   ],
   template: `
     <div class="max-w-6xl mx-auto py-8 pb-24 px-4 sm:px-6 lg:px-8 space-y-6 text-slate-900 dark:text-stone-100">
@@ -243,6 +245,14 @@ type ProfileTab = 'listings' | 'reviews';
         </div>
       }
 
+      <!-- Mapa de ubicación aproximada por Código Postal (Leaflet) -->
+      <app-profile-location-map
+        [postalCode]="currentPostalCode()"
+        [city]="currentCity()"
+        [country]="currentCountry()"
+        [username]="authStore.username()"
+      />
+
       <!-- Navegación por Pestañas: Mis anuncios | Valoraciones -->
       <div class="flex items-center gap-2 bg-white/75 dark:bg-stone-900/75 backdrop-blur-md p-1.5 rounded-full border border-white/70 dark:border-stone-800 w-fit shadow-2xs">
         <button
@@ -387,6 +397,7 @@ export class ProfilePageComponent implements OnInit {
   currentBio = signal('');
   currentCity = signal('');
   currentCountry = signal('España');
+  currentPostalCode = signal('');
 
   // Mis anuncios
   myProducts = signal<Product[]>([]);
@@ -486,6 +497,7 @@ export class ProfilePageComponent implements OnInit {
     this.currentBio.set(p.bio || '');
     this.currentCity.set(p.city || '');
     this.currentCountry.set(p.country || 'España');
+    this.currentPostalCode.set(p.postalCode || '');
   }
 
   isFieldInvalid(field: string): boolean {

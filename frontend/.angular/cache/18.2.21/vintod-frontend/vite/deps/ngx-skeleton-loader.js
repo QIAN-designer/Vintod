@@ -2,7 +2,7 @@ import {
   CommonModule,
   NgClass,
   NgStyle
-} from "./chunk-HPYFNHGZ.js";
+} from "./chunk-SMVECDFW.js";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -35,11 +35,11 @@ import {
   ɵɵrepeaterTrackByIdentity,
   ɵɵstoreLet,
   ɵɵtemplate
-} from "./chunk-G2LLFY66.js";
+} from "./chunk-2DIPB3HB.js";
 import "./chunk-P6U2JBMQ.js";
 import {
   __spreadValues
-} from "./chunk-WDMUDEB6.js";
+} from "./chunk-3OV72XIM.js";
 
 // node_modules/ngx-skeleton-loader/fesm2022/ngx-skeleton-loader.mjs
 var _c0 = ["*"];
