@@ -47,9 +47,10 @@ model User {
   products        Product[]      @relation("SellerProducts")
   refreshTokens   RefreshToken[]
   likes           Like[]
-  reviewsWritten  Review[]       @relation("ReviewsWritten")
-  reviewsReceived Review[]       @relation("ReviewsReceived")
+  reviewsWritten  Review[]         @relation("ReviewsWritten")
+  reviewsReceived Review[]         @relation("ReviewsReceived")
   cart            Cart?
+  idempotencyKeys IdempotencyKey[]
 
   @@index([deletedAt, isActive])
   @@index([roleId])
@@ -303,6 +304,8 @@ model Cart {
   id_user     String     @unique @db.ObjectId
   total_price Float      @default(0)
   total_items Int        @default(0)
+  lockedBy    String?
+  lockedUntil DateTime?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
@@ -333,4 +336,29 @@ model CartItem {
   @@index([id_cart])
   @@index([id_variant])
   @@map("cart_items")
+}
+
+// -------------------------------------------------------------
+// 14. IDEMPOTENCIA DE OPERACIONES (DB_idempotency_keys)
+// -------------------------------------------------------------
+model IdempotencyKey {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  key          String   @unique
+  userId       String   @db.ObjectId
+  method       String
+  path         String
+  requestHash  String
+  status       String   @default("IN_PROGRESS") // "IN_PROGRESS" | "COMPLETED"
+  statusCode   Int?
+  responseBody Json?
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relación con User
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([expiresAt])
+  @@map("DB_idempotency_keys")
 }

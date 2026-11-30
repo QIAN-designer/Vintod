@@ -65,99 +65,103 @@ const getMyCart = async (userId) => {
 };
 
 const addItem = async (userId, { id_variant, quantity = 1 }) => {
-  const variant = await cartRepo.findVariantWithProduct(id_variant);
-  if (!variant || !variant.isActive || !variant.product || !variant.product.isActive || variant.product.deletedAt) {
-    throw new AppError('La variante del producto no existe o no está disponible.', 404);
-  }
+  return await cartRepo.withCartLock(userId, async (cart) => {
+    const variant = await cartRepo.findVariantWithProduct(id_variant);
+    if (!variant || !variant.isActive || !variant.product || !variant.product.isActive || variant.product.deletedAt) {
+      throw new AppError('La variante del producto no existe o no está disponible.', 404);
+    }
 
-  if (variant.product.status !== 'available') {
-    throw new AppError('Esta prenda ya no está disponible para añadir al carrito.', 400);
-  }
+    if (variant.product.status !== 'available') {
+      throw new AppError('Esta prenda ya no está disponible para añadir al carrito.', 400);
+    }
 
-  if (variant.product.sellerId === userId) {
-    throw new AppError('No puedes añadir tus propias prendas al carrito.', 400);
-  }
+    if (variant.product.sellerId === userId) {
+      throw new AppError('No puedes añadir tus propias prendas al carrito.', 400);
+    }
 
-  if (variant.stock < 1) {
-    throw new AppError('Esta prenda no tiene stock disponible.', 400);
-  }
+    if (variant.stock < 1) {
+      throw new AppError('Esta prenda no tiene stock disponible.', 400);
+    }
 
-  const cart = await cartRepo.findOrCreateCartByUserId(userId);
-  const existingItem = await cartRepo.findCartItem(cart.id, id_variant);
+    const existingItem = await cartRepo.findCartItem(cart.id, id_variant);
 
-  const newQuantity = existingItem ? existingItem.quantity + quantity : quantity;
-  if (newQuantity > variant.stock) {
-    throw new AppError(
-      `No hay suficiente stock disponible (stock máximo: ${variant.stock}).`,
-      400
-    );
-  }
+    const newQuantity = existingItem ? existingItem.quantity + quantity : quantity;
+    if (newQuantity > variant.stock) {
+      throw new AppError(
+        `No hay suficiente stock disponible (stock máximo: ${variant.stock}).`,
+        400
+      );
+    }
 
-  if (existingItem) {
-    await cartRepo.updateCartItem(cart.id, id_variant, {
-      quantity: newQuantity,
-      price: variant.price,
-    });
-  } else {
-    await cartRepo.createCartItem({
-      id_cart: cart.id,
-      id_variant,
-      quantity: newQuantity,
-      price: variant.price,
-    });
-  }
+    if (existingItem) {
+      await cartRepo.updateCartItem(cart.id, id_variant, {
+        quantity: newQuantity,
+        price: variant.price,
+      });
+    } else {
+      await cartRepo.createCartItem({
+        id_cart: cart.id,
+        id_variant,
+        quantity: newQuantity,
+        price: variant.price,
+      });
+    }
 
-  const updatedCart = await cartRepo.recalculateCartTotals(cart.id);
-  return formatCart(updatedCart);
+    const updatedCart = await cartRepo.recalculateCartTotals(cart.id);
+    return formatCart(updatedCart);
+  });
 };
 
 const updateItemQuantity = async (userId, variantId, quantity) => {
-  const cart = await cartRepo.findOrCreateCartByUserId(userId);
-  const existingItem = await cartRepo.findCartItem(cart.id, variantId);
+  return await cartRepo.withCartLock(userId, async (cart) => {
+    const existingItem = await cartRepo.findCartItem(cart.id, variantId);
 
-  if (!existingItem) {
-    throw new AppError('Este producto no se encuentra en tu carrito.', 404);
-  }
+    if (!existingItem) {
+      throw new AppError('Este producto no se encuentra en tu carrito.', 404);
+    }
 
-  const variant = await cartRepo.findVariantWithProduct(variantId);
-  if (!variant || !variant.isActive || !variant.product || variant.product.deletedAt) {
-    throw new AppError('La variante ya no está disponible.', 404);
-  }
+    const variant = await cartRepo.findVariantWithProduct(variantId);
+    if (!variant || !variant.isActive || !variant.product || variant.product.deletedAt) {
+      throw new AppError('La variante ya no está disponible.', 404);
+    }
 
-  if (quantity > variant.stock) {
-    throw new AppError(
-      `No hay suficiente stock disponible (stock máximo: ${variant.stock}).`,
-      400
-    );
-  }
+    if (quantity > variant.stock) {
+      throw new AppError(
+        `No hay suficiente stock disponible (stock máximo: ${variant.stock}).`,
+        400
+      );
+    }
 
-  await cartRepo.updateCartItem(cart.id, variantId, {
-    quantity,
-    price: variant.price,
+    await cartRepo.updateCartItem(cart.id, variantId, {
+      quantity,
+      price: variant.price,
+    });
+
+    const updatedCart = await cartRepo.recalculateCartTotals(cart.id);
+    return formatCart(updatedCart);
   });
-
-  const updatedCart = await cartRepo.recalculateCartTotals(cart.id);
-  return formatCart(updatedCart);
 };
 
 const removeItem = async (userId, variantId) => {
-  const cart = await cartRepo.findOrCreateCartByUserId(userId);
-  const existingItem = await cartRepo.findCartItem(cart.id, variantId);
+  return await cartRepo.withCartLock(userId, async (cart) => {
+    const existingItem = await cartRepo.findCartItem(cart.id, variantId);
 
-  if (!existingItem) {
-    throw new AppError('Este producto no se encuentra en tu carrito.', 404);
-  }
+    if (!existingItem) {
+      throw new AppError('Este producto no se encuentra en tu carrito.', 404);
+    }
 
-  await cartRepo.deleteCartItem(cart.id, variantId);
-  const updatedCart = await cartRepo.recalculateCartTotals(cart.id);
-  return formatCart(updatedCart);
+    await cartRepo.deleteCartItem(cart.id, variantId);
+    const updatedCart = await cartRepo.recalculateCartTotals(cart.id);
+    return formatCart(updatedCart);
+  });
 };
 
 const clearCart = async (userId) => {
-  const cart = await cartRepo.findOrCreateCartByUserId(userId);
-  await cartRepo.clearCartItems(cart.id);
-  const updatedCart = await cartRepo.recalculateCartTotals(cart.id);
-  return formatCart(updatedCart);
+  return await cartRepo.withCartLock(userId, async (cart) => {
+    await cartRepo.clearCartItems(cart.id);
+    const updatedCart = await cartRepo.recalculateCartTotals(cart.id);
+    return formatCart(updatedCart);
+  });
 };
 
 module.exports = {

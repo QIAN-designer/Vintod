@@ -85,24 +85,27 @@ export class CartService {
     );
   }
 
-  addItem(id_variant: string, quantity = 1): Observable<CartApiResponse> {
-    return this.http
-      .post<CartApiResponse>(`${this.baseUrl}/items`, { id_variant, quantity }, this.httpOptions)
-      .pipe(
-        tap((res) => {
-          if (res.success && res.data) {
-            this.cartSignal.set(res.data);
-          }
-        })
-      );
+  private buildIdempotentOptions(idempotencyKey?: string) {
+    const key =
+      idempotencyKey ||
+      (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+    return {
+      ...this.httpOptions,
+      headers: {
+        'Idempotency-Key': key,
+      },
+    };
   }
 
-  updateQuantity(variantId: string, quantity: number): Observable<CartApiResponse> {
+  addItem(id_variant: string, quantity = 1, idempotencyKey?: string): Observable<CartApiResponse> {
     return this.http
-      .patch<CartApiResponse>(
-        `${this.baseUrl}/items/${variantId}`,
-        { quantity },
-        this.httpOptions
+      .post<CartApiResponse>(
+        `${this.baseUrl}/items`,
+        { id_variant, quantity },
+        this.buildIdempotentOptions(idempotencyKey)
       )
       .pipe(
         tap((res) => {
@@ -113,9 +116,13 @@ export class CartService {
       );
   }
 
-  removeItem(variantId: string): Observable<CartApiResponse> {
+  updateQuantity(variantId: string, quantity: number, idempotencyKey?: string): Observable<CartApiResponse> {
     return this.http
-      .delete<CartApiResponse>(`${this.baseUrl}/items/${variantId}`, this.httpOptions)
+      .patch<CartApiResponse>(
+        `${this.baseUrl}/items/${variantId}`,
+        { quantity },
+        this.buildIdempotentOptions(idempotencyKey)
+      )
       .pipe(
         tap((res) => {
           if (res.success && res.data) {
@@ -125,14 +132,31 @@ export class CartService {
       );
   }
 
-  clearCart(): Observable<CartApiResponse> {
-    return this.http.delete<CartApiResponse>(this.baseUrl, this.httpOptions).pipe(
-      tap((res) => {
-        if (res.success && res.data) {
-          this.cartSignal.set(res.data);
-        }
-      })
-    );
+  removeItem(variantId: string, idempotencyKey?: string): Observable<CartApiResponse> {
+    return this.http
+      .delete<CartApiResponse>(
+        `${this.baseUrl}/items/${variantId}`,
+        this.buildIdempotentOptions(idempotencyKey)
+      )
+      .pipe(
+        tap((res) => {
+          if (res.success && res.data) {
+            this.cartSignal.set(res.data);
+          }
+        })
+      );
+  }
+
+  clearCart(idempotencyKey?: string): Observable<CartApiResponse> {
+    return this.http
+      .delete<CartApiResponse>(this.baseUrl, this.buildIdempotentOptions(idempotencyKey))
+      .pipe(
+        tap((res) => {
+          if (res.success && res.data) {
+            this.cartSignal.set(res.data);
+          }
+        })
+      );
   }
 
   resetLocalCart(): void {
