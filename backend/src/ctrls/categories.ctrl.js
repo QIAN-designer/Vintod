@@ -76,8 +76,22 @@ const deleteCategory = async (req, res, next) => {
   }
 };
 
+const getCategoryTree = async (req, res, next) => {
+  try {
+    const tree = await categoriesService.getCategoryTree(req.query || {});
+    res.status(200).json({
+      success: true,
+      count: tree.length,
+      data: tree
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getCategories,
+  getCategoryTree,
   getCategoryById,
   getCategoryBySlug,
   createCategory,

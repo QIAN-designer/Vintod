@@ -1,8 +1,9 @@
-import { Component, OnInit, OnDestroy, inject, signal } from "@angular/core";
+import { Component, OnInit, OnDestroy, inject, signal, computed } from "@angular/core";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { CommonModule } from "@angular/common";
 import { Subscription } from "rxjs";
 import { ProductsStore } from "../../../../core/store/products.store";
+import { ProductService } from "../../../../core/services/product.service";
 import { AuthStore } from "../../../../core/auth/auth.store";
 import { AuthService } from "../../../../core/auth/auth.service";
 import { EmptyStateComponent } from "../../../../shared/components/empty-state/empty-state.component";
@@ -45,6 +46,7 @@ import Swal from "sweetalert2";
 export class ProductListComponent implements OnInit, OnDestroy {
   store = inject(ProductsStore);
   authStore = inject(AuthStore);
+  private productService = inject(ProductService);
   private authService = inject(AuthService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
@@ -54,6 +56,25 @@ export class ProductListComponent implements OnInit, OnDestroy {
   private ecoIntervalId?: any;
   private queryParamsSub?: Subscription;
   private abortCtrl?: AbortController;
+
+  // Árbol jerárquico de categorías (Nivel 1 -> Nivel 2 -> Nivel 3)
+  categoryTree = signal<any[]>([]);
+  selectedRootSlug = signal<string>('');
+  selectedGroupSlug = signal<string>('');
+
+  activeGroups = computed(() => {
+    const rootSlug = this.selectedRootSlug();
+    if (!rootSlug) return [];
+    const root = this.categoryTree().find((c) => c.slug === rootSlug);
+    return root?.children || [];
+  });
+
+  activeLeaves = computed(() => {
+    const groupSlug = this.selectedGroupSlug();
+    if (!groupSlug) return [];
+    const group = this.activeGroups().find((g: any) => g.slug === groupSlug);
+    return group?.children || [];
+  });
 
   categories: CategoryCardItem[] = [
     {
@@ -185,6 +206,15 @@ export class ProductListComponent implements OnInit, OnDestroy {
   ];
 
   ngOnInit() {
+    this.productService.getCategoryTree(true).subscribe({
+      next: (res) => {
+        if (res?.success && Array.isArray(res.data)) {
+          this.categoryTree.set(res.data);
+        }
+      },
+      error: () => {}
+    });
+
     // 1. Leer queryParams de la URL y sincronizar con el Store + ejecutar petición con AbortController
     this.queryParamsSub = this.route.queryParams.subscribe(params => {
       this.store.setFiltersFromQueryParams(params);
@@ -196,6 +226,36 @@ export class ProductListComponent implements OnInit, OnDestroy {
         this.ecoCounter.update(c => c + Math.floor(Math.random() * 3) + 1);
       }
     }, 4500);
+  }
+
+  selectRootCategory(root: any) {
+    if (this.selectedRootSlug() === root.slug && this.store.categoryFilter() === root.slug) {
+      this.clearCategoryTree();
+      return;
+    }
+    this.selectedRootSlug.set(root.slug);
+    this.selectedGroupSlug.set('');
+    this.store.updateFilters({ category: root.slug, page: 1 }, true);
+  }
+
+  selectGroupCategory(group: any) {
+    if (this.selectedGroupSlug() === group.slug && this.store.categoryFilter() === group.slug) {
+      this.selectedGroupSlug.set('');
+      this.store.updateFilters({ category: this.selectedRootSlug(), page: 1 }, true);
+      return;
+    }
+    this.selectedGroupSlug.set(group.slug);
+    this.store.updateFilters({ category: group.slug, page: 1 }, true);
+  }
+
+  selectLeafCategory(leaf: any) {
+    this.store.updateFilters({ category: leaf.slug, page: 1 }, true);
+  }
+
+  clearCategoryTree() {
+    this.selectedRootSlug.set('');
+    this.selectedGroupSlug.set('');
+    this.store.updateFilters({ category: '', page: 1 }, true);
   }
 
   ngOnDestroy() {

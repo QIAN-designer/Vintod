@@ -1,10 +1,11 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { ProductService } from '../../../../core/services/product.service';
 import { AuthStore } from '../../../../core/auth/auth.store';
 import { Brand, Category } from '../../../../core/models/marketplace.model';
+import { resolveCategoryProfile, DynamicFieldDef } from '../../config/category-fields.config';
 import Swal from 'sweetalert2';
 
 interface UploadedImage {
@@ -173,58 +174,257 @@ interface UploadedImage {
               }
             </div>
 
-            <!-- Fila 2 Columnas: Categoría y Marca -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <!-- Categoría -->
-              <div>
-                <label for="categoryId" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-stone-300 mb-1.5">
-                  Categoría *
-                </label>
-                <select
-                  id="categoryId"
-                  formControlName="categoryId"
-                  class="w-full rounded-xl px-4 py-2.5 bg-[#fdfaf6]/90 dark:bg-[#0d171a] border border-stone-200 dark:border-white/10 text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#007782]/40 dark:focus:ring-teal-500/40 text-sm transition-all cursor-pointer"
-                >
-                  <option value="" disabled selected>Selecciona categoría...</option>
-                  @for (cat of categories(); track cat.id) {
-                    <option [value]="cat.id">{{ cat.name }}</option>
-                  }
-                </select>
-                @if (sellForm.get('categoryId')?.touched && sellForm.get('categoryId')?.errors?.['required']) {
-                  <span class="text-xs text-rose-500 font-semibold mt-1 block">Selecciona una categoría.</span>
+            <!-- Selector Jerárquico de Categoría (3 Desplegables en Cascada) -->
+            <div class="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-[#fdfaf6] via-white to-[#007782]/[0.04] dark:from-[#0d171a] dark:via-[#111e22] dark:to-[#007782]/10 border border-stone-200/90 dark:border-white/10 shadow-2xs space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-xl bg-[#007782]/10 dark:bg-[#007782]/25 text-[#007782] dark:text-[#4db8c4] flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-[18px]">category</span>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-stone-200">
+                      Categoría del artículo *
+                    </label>
+                    <p class="text-[11px] text-slate-500 dark:text-stone-400">
+                      Elige departamento, subcategoría y tipo específico.
+                    </p>
+                  </div>
+                </div>
+
+                @if (selectedCategoryBreadcrumb()) {
+                  <span class="inline-flex items-center gap-1 self-start sm:self-auto px-3 py-1 rounded-full text-[11px] font-bold bg-[#007782]/10 dark:bg-[#007782]/25 text-[#007782] dark:text-[#4db8c4] border border-[#007782]/20">
+                    <span class="material-symbols-outlined text-[14px]">check_circle</span>
+                    <span>{{ selectedCategoryBreadcrumb() }}</span>
+                  </span>
                 }
               </div>
 
-              <!-- Marca -->
-              <div>
-                <label for="brandId" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-stone-300 mb-1.5">
-                  Marca *
-                </label>
-                <select
-                  id="brandId"
-                  formControlName="brandId"
-                  class="w-full rounded-xl px-4 py-2.5 bg-[#fdfaf6]/90 dark:bg-[#0d171a] border border-stone-200 dark:border-white/10 text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#007782]/40 dark:focus:ring-teal-500/40 text-sm transition-all cursor-pointer"
-                >
-                  <option value="" disabled selected>Selecciona marca...</option>
-                  @for (brand of brands(); track brand.id) {
-                    <option [value]="brand.id">{{ brand.name }}</option>
-                  }
-                </select>
-                @if (sellForm.get('brandId')?.touched && sellForm.get('brandId')?.errors?.['required']) {
-                  <span class="text-xs text-rose-500 font-semibold mt-1 block">Selecciona una marca.</span>
-                }
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <!-- Nivel 1: Categoría principal -->
+                <div>
+                  <label for="catRoot" class="block text-[11px] font-bold text-slate-600 dark:text-stone-400 mb-1">
+                    1. Principal
+                  </label>
+                  <div class="relative">
+                    <select
+                      id="catRoot"
+                      [value]="selectedRootId()"
+                      (change)="onRootCategoryChange($event)"
+                      class="w-full appearance-none rounded-xl pl-3.5 pr-9 py-2.5 bg-white dark:bg-[#0b1316] border border-stone-200 dark:border-white/15 text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#007782]/40 focus:border-[#007782] text-sm font-medium transition-all cursor-pointer shadow-2xs"
+                    >
+                      <option value="">Selecciona...</option>
+                      @for (root of categoryTree(); track root.id) {
+                        <option [value]="root.id">{{ root.name }}</option>
+                      }
+                    </select>
+                    <span class="material-symbols-outlined text-[18px] text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2">
+                      expand_more
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Nivel 2: Subcategoría -->
+                <div>
+                  <label for="catGroup" class="block text-[11px] font-bold text-slate-600 dark:text-stone-400 mb-1">
+                    2. Subcategoría
+                  </label>
+                  <div class="relative">
+                    <select
+                      id="catGroup"
+                      [value]="selectedGroupId()"
+                      [disabled]="availableGroups().length === 0"
+                      (change)="onGroupCategoryChange($event)"
+                      class="w-full appearance-none rounded-xl pl-3.5 pr-9 py-2.5 bg-white dark:bg-[#0b1316] border border-stone-200 dark:border-white/15 text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#007782]/40 focus:border-[#007782] text-sm font-medium transition-all cursor-pointer shadow-2xs disabled:opacity-45 disabled:cursor-not-allowed"
+                    >
+                      <option value="">
+                        {{ availableGroups().length > 0 ? 'Selecciona...' : 'Elige primero principal' }}
+                      </option>
+                      @for (group of availableGroups(); track group.id) {
+                        <option [value]="group.id">{{ group.name }}</option>
+                      }
+                    </select>
+                    <span class="material-symbols-outlined text-[18px] text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2">
+                      expand_more
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Nivel 3: Tipo específico -->
+                <div>
+                  <label for="catLeaf" class="block text-[11px] font-bold text-slate-600 dark:text-stone-400 mb-1">
+                    3. Tipo específico
+                  </label>
+                  <div class="relative">
+                    <select
+                      id="catLeaf"
+                      [value]="selectedLeafId()"
+                      [disabled]="availableLeaves().length === 0"
+                      (change)="onLeafCategoryChange($event)"
+                      class="w-full appearance-none rounded-xl pl-3.5 pr-9 py-2.5 bg-white dark:bg-[#0b1316] border border-stone-200 dark:border-white/15 text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#007782]/40 focus:border-[#007782] text-sm font-medium transition-all cursor-pointer shadow-2xs disabled:opacity-45 disabled:cursor-not-allowed"
+                    >
+                      <option value="">
+                        {{ availableLeaves().length > 0 ? 'Selecciona...' : 'Elige subcategoría' }}
+                      </option>
+                      @for (leaf of availableLeaves(); track leaf.id) {
+                        <option [value]="leaf.id">{{ leaf.name }}</option>
+                      }
+                    </select>
+                    <span class="material-symbols-outlined text-[18px] text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2">
+                      expand_more
+                    </span>
+                  </div>
+                </div>
               </div>
+
+              @if (sellForm.get('categoryId')?.touched && sellForm.get('categoryId')?.errors?.['required']) {
+                <span class="text-xs text-rose-500 font-semibold block">Selecciona una categoría.</span>
+              }
             </div>
+
+            <!-- Marca (adaptada dinámicamente a la categoría) -->
+            <div>
+              <label for="brandName" class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-stone-300 mb-1.5">
+                {{ brandLabel() }} *
+              </label>
+              <div class="relative">
+                <select
+                  id="brandName"
+                  formControlName="brandName"
+                  class="w-full appearance-none rounded-xl pl-4 pr-10 py-2.5 bg-[#fdfaf6]/90 dark:bg-[#0d171a] border border-stone-200 dark:border-white/10 text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#007782]/40 dark:focus:ring-teal-500/40 text-sm transition-all cursor-pointer"
+                >
+                  <option value="" disabled>Selecciona {{ brandLabel().toLowerCase() }}...</option>
+                  @for (b of availableBrandOptions(); track b) {
+                    <option [value]="b">{{ b }}</option>
+                  }
+                  <option value="__custom__">Otra (escribir manualmente)...</option>
+                </select>
+                <span class="material-symbols-outlined text-[18px] text-slate-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
+                  expand_more
+                </span>
+              </div>
+              @if (sellForm.get('brandName')?.value === '__custom__') {
+                <input
+                  type="text"
+                  formControlName="customBrand"
+                  placeholder="Escribe el nombre de la marca o editorial..."
+                  class="mt-2 w-full rounded-xl px-4 py-2.5 bg-white dark:bg-[#0b1316] border border-stone-200 dark:border-white/15 text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#007782]/40 text-sm"
+                />
+              }
+              @if (sellForm.get('brandName')?.touched && sellForm.get('brandName')?.errors?.['required']) {
+                <span class="text-xs text-rose-500 font-semibold mt-1 block">Selecciona una {{ brandLabel().toLowerCase() }}.</span>
+              }
+            </div>
+
+            <!-- CAMPOS DINÁMICOS ADAPTADOS A TODAS LAS CATEGORÍAS Y SUBCATEGORÍAS -->
+            @if (selectedRootId()) {
+              @if (activeCategoryProfile(); as profile) {
+                <div class="rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-[#007782]/[0.04] via-white to-stone-50/70 dark:from-[#007782]/10 dark:via-[#111e22] dark:to-[#0d171a] border border-[#007782]/20 dark:border-[#4db8c4]/25 space-y-4">
+                  <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-xl bg-[#007782]/10 dark:bg-[#007782]/25 text-[#007782] dark:text-[#4db8c4] flex items-center justify-center shrink-0">
+                      <span class="material-symbols-outlined text-[19px]">{{ profile.icon }}</span>
+                    </div>
+                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-stone-200">
+                      {{ profile.title }}
+                    </h3>
+                  </div>
+
+                  <!-- Buscador automático por ISBN (solo para Libros) -->
+                  @if (profile.hasIsbnLookup) {
+                    <div>
+                      <label for="bookIsbn" class="block text-[11px] font-bold text-slate-700 dark:text-stone-300 mb-1">
+                        ISBN del libro (10 o 13 dígitos)
+                      </label>
+                      <div class="flex gap-2">
+                        <input
+                          id="bookIsbn"
+                          type="text"
+                          [value]="getDynamicValue('bookIsbn')"
+                          (input)="setDynamicValue('bookIsbn', $any($event.target).value)"
+                          placeholder="Ej: 9788498387087"
+                          class="flex-1 rounded-xl px-3.5 py-2.5 bg-white dark:bg-[#0b1316] border border-stone-200 dark:border-white/15 text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#007782]/40 text-sm"
+                        />
+                        <button
+                          type="button"
+                          (click)="lookupBookByIsbn()"
+                          [disabled]="lookingUpIsbn()"
+                          class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#007782] hover:bg-[#005f69] text-white text-xs font-bold shadow-2xs transition-all cursor-pointer disabled:opacity-50 shrink-0"
+                        >
+                          <span class="material-symbols-outlined text-[16px]" [class.animate-spin]="lookingUpIsbn()">
+                            {{ lookingUpIsbn() ? 'progress_activity' : 'search' }}
+                          </span>
+                          <span>{{ lookingUpIsbn() ? 'Buscando...' : 'Autocompletar' }}</span>
+                        </button>
+                      </div>
+                    </div>
+                  }
+
+                  <!-- Campos dinámicos de la categoría -->
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    @for (field of profile.fields; track field.key) {
+                      @if (field.type === 'text') {
+                        <div>
+                          <label [for]="'dyn_' + field.key" class="block text-[11px] font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {{ field.label }}
+                          </label>
+                          <input
+                            [id]="'dyn_' + field.key"
+                            type="text"
+                            [value]="getDynamicValue(field.key)"
+                            (input)="setDynamicValue(field.key, $any($event.target).value)"
+                            [placeholder]="field.placeholder || ''"
+                            class="w-full rounded-xl px-3.5 py-2.5 bg-white dark:bg-[#0b1316] border border-stone-200 dark:border-white/15 text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#007782]/40 text-sm"
+                          />
+                        </div>
+                      } @else if (field.type === 'select') {
+                        <div>
+                          <label [for]="'dyn_' + field.key" class="block text-[11px] font-bold text-slate-700 dark:text-stone-300 mb-1">
+                            {{ field.label }}
+                          </label>
+                          <div class="relative">
+                            <select
+                              [id]="'dyn_' + field.key"
+                              [value]="getDynamicValue(field.key)"
+                              (change)="setDynamicValue(field.key, $any($event.target).value)"
+                              class="w-full appearance-none rounded-xl pl-3.5 pr-9 py-2.5 bg-white dark:bg-[#0b1316] border border-stone-200 dark:border-white/15 text-slate-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#007782]/40 text-sm cursor-pointer"
+                            >
+                              <option value="">Selecciona...</option>
+                              @for (opt of field.options || []; track opt) {
+                                <option [value]="opt">{{ opt }}</option>
+                              }
+                            </select>
+                            <span class="material-symbols-outlined text-[18px] text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2">
+                              expand_more
+                            </span>
+                          </div>
+                        </div>
+                      } @else if (field.type === 'checkbox') {
+                        <div class="sm:col-span-2 pt-1">
+                          <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-stone-300 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              [checked]="!!getDynamicValue(field.key)"
+                              (change)="setDynamicValue(field.key, $any($event.target).checked)"
+                              class="rounded text-[#007782] focus:ring-[#007782]"
+                            />
+                            <span>{{ field.label }}</span>
+                          </label>
+                        </div>
+                      }
+                    }
+                  </div>
+                </div>
+              }
+            }
 
             <!-- Fila Talla y Estado -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-              <!-- Selector de Tallas (Pills redondeados interactivos) -->
+              <!-- Selector de Tallas (adaptado a la categoría) -->
               <div>
                 <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-stone-300 mb-1.5">
-                  Talla *
+                  {{ sizeLabel() }} *
                 </label>
                 <div class="flex flex-wrap gap-2">
-                  @for (sz of availableSizes; track sz) {
+                  @for (sz of dynamicSizes(); track sz) {
                     <button
                       type="button"
                       (click)="selectSize(sz)"
@@ -342,6 +542,59 @@ export class SellProductComponent implements OnInit {
   isSubmitting = signal<boolean>(false);
 
   categories = signal<Category[]>([]);
+  categoryTree = signal<any[]>([]);
+  selectedRootId = signal<string>('');
+  selectedGroupId = signal<string>('');
+  selectedLeafId = signal<string>('');
+
+  availableGroups = computed(() => {
+    const rootId = this.selectedRootId();
+    if (!rootId) return [];
+    const root = this.categoryTree().find((c) => c.id === rootId);
+    return root?.children || [];
+  });
+
+  availableLeaves = computed(() => {
+    const groupId = this.selectedGroupId();
+    if (!groupId) return [];
+    const group = this.availableGroups().find((g: any) => g.id === groupId);
+    return group?.children || [];
+  });
+
+  selectedCategoryBreadcrumb = computed(() => {
+    const parts: string[] = [];
+    const root = this.categoryTree().find((c) => c.id === this.selectedRootId());
+    if (root) parts.push(root.name);
+    const group = this.availableGroups().find((g: any) => g.id === this.selectedGroupId());
+    if (group) parts.push(group.name);
+    const leaf = this.availableLeaves().find((l: any) => l.id === this.selectedLeafId());
+    if (leaf) parts.push(leaf.name);
+    return parts.join(' › ');
+  });
+
+  selectedCategorySlug = computed(() => {
+    const leaf = this.availableLeaves().find((l: any) => l.id === this.selectedLeafId());
+    if (leaf?.slug) return String(leaf.slug);
+    const group = this.availableGroups().find((g: any) => g.id === this.selectedGroupId());
+    if (group?.slug) return String(group.slug);
+    const root = this.categoryTree().find((c) => c.id === this.selectedRootId());
+    return root?.slug ? String(root.slug) : '';
+  });
+
+  activeCategoryProfile = computed(() =>
+    resolveCategoryProfile(
+      this.selectedCategorySlug(),
+      this.brands().map((b) => b.name)
+    )
+  );
+
+  brandLabel = computed(() => this.activeCategoryProfile().brandLabel);
+  sizeLabel = computed(() => this.activeCategoryProfile().sizeLabel);
+  dynamicSizes = computed<string[]>(() => this.activeCategoryProfile().sizes);
+  availableBrandOptions = computed<string[]>(() => this.activeCategoryProfile().brands);
+
+  dynamicValues = signal<Record<string, any>>({});
+  lookingUpIsbn = signal<boolean>(false);
   brands = signal<Brand[]>([]);
 
   readonly availableSizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '38', '39', '40', '41', '42'];
@@ -362,26 +615,56 @@ export class SellProductComponent implements OnInit {
       title: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(75)]],
       description: ['', [Validators.required, Validators.minLength(10), Validators.maxLength(1000)]],
       categoryId: ['', Validators.required],
-      brandId: ['', Validators.required],
+      brandName: ['', Validators.required],
+      customBrand: [''],
       size: ['M', Validators.required],
       condition: ['Muy bueno', Validators.required],
       price: [null, [Validators.required, Validators.min(1)]],
-      acceptShipping: [true]
+      acceptShipping: [true],
+      // Campos dinámicos para Libros
+      bookIsbn: [''],
+      bookAuthor: [''],
+      bookPublisher: [''],
+      bookLanguage: ['Español'],
+      bookBinding: ['Tapa blanda'],
+      // Campos dinámicos para Electrónica
+      deviceModel: [''],
+      deviceStorage: [''],
+      deviceRam: [''],
+      deviceColor: [''],
+      includesOriginalBox: [false],
     });
   }
 
   private loadMetadata(): void {
-    this.productService.getCategories().subscribe({
+    this.productService.getCategoryTree(true).subscribe({
       next: res => {
-        if (res && res.data) this.categories.set(res.data);
+        if (res && Array.isArray(res.data) && res.data.length > 0) {
+          this.categoryTree.set(res.data);
+          const flattened: Category[] = [];
+          const walk = (nodes: any[], trail: string[]) => {
+            for (const node of nodes) {
+              const path = [...trail, node.name];
+              flattened.push({
+                ...node,
+                name: path.join(' › '),
+              });
+              if (Array.isArray(node.children) && node.children.length > 0) {
+                walk(node.children, path);
+              }
+            }
+          };
+          walk(res.data, []);
+          this.categories.set(flattened);
+        }
       },
       error: () => {
         // Fallback en caso de desconexión
         this.categories.set([
           { id: '6adfaed7c6d2ab76fecb67a6', name: 'Hombre', slug: 'hombre', itemCount: 10, isActive: true, createdAt: '' },
           { id: '6adfaed7c6d2ab76fecb67a7', name: 'Mujer', slug: 'mujer', itemCount: 15, isActive: true, createdAt: '' },
-          { id: '6adfaed7c6d2ab76fecb67a8', name: 'Calzado', slug: 'calzado', itemCount: 8, isActive: true, createdAt: '' },
-          { id: '6adfaed7c6d2ab76fecb67a9', name: 'Accesorios', slug: 'accesorios', itemCount: 6, isActive: true, createdAt: '' }
+          { id: '6adfaed7c6d2ab76fecb67a8', name: 'Niños y Bebés', slug: 'ninos-y-bebes', itemCount: 8, isActive: true, createdAt: '' },
+          { id: '6adfaed7c6d2ab76fecb67a9', name: 'Hogar', slug: 'hogar', itemCount: 6, isActive: true, createdAt: '' }
         ]);
       }
     });
@@ -400,6 +683,132 @@ export class SellProductComponent implements OnInit {
         ]);
       }
     });
+  }
+
+  onRootCategoryChange(event: Event): void {
+    const id = (event.target as HTMLSelectElement).value;
+    this.selectedRootId.set(id);
+    this.selectedGroupId.set('');
+    this.selectedLeafId.set('');
+    this.sellForm.get('categoryId')?.setValue(id);
+    this.sellForm.get('categoryId')?.markAsTouched();
+    this.syncCategoryDefaults();
+  }
+
+  onGroupCategoryChange(event: Event): void {
+    const id = (event.target as HTMLSelectElement).value;
+    this.selectedGroupId.set(id);
+    this.selectedLeafId.set('');
+    this.sellForm.get('categoryId')?.setValue(id || this.selectedRootId());
+    this.sellForm.get('categoryId')?.markAsTouched();
+    this.syncCategoryDefaults();
+  }
+
+  onLeafCategoryChange(event: Event): void {
+    const id = (event.target as HTMLSelectElement).value;
+    this.selectedLeafId.set(id);
+    this.sellForm.get('categoryId')?.setValue(id || this.selectedGroupId() || this.selectedRootId());
+    this.sellForm.get('categoryId')?.markAsTouched();
+    this.syncCategoryDefaults();
+  }
+
+  getDynamicValue(key: string): any {
+    return this.dynamicValues()[key] ?? '';
+  }
+
+  setDynamicValue(key: string, value: any): void {
+    this.dynamicValues.update((curr) => ({ ...curr, [key]: value }));
+  }
+
+  private syncCategoryDefaults(): void {
+    const profile = this.activeCategoryProfile();
+    const sizes = profile.sizes;
+    const currentSize = this.sellForm.get('size')?.value;
+    if (!sizes.includes(currentSize)) {
+      this.sellForm.get('size')?.setValue(sizes[0] || 'Única');
+    }
+    const currentBrand = this.sellForm.get('brandName')?.value;
+    if (currentBrand && currentBrand !== '__custom__' && !profile.brands.includes(currentBrand)) {
+      this.sellForm.get('brandName')?.setValue('');
+    }
+    const nextDyn: Record<string, any> = {};
+    for (const f of profile.fields) {
+      if (f.defaultValue !== undefined) {
+        nextDyn[f.key] = f.defaultValue;
+      }
+    }
+    this.dynamicValues.set(nextDyn);
+  }
+
+  async lookupBookByIsbn(): Promise<void> {
+    const rawIsbn = String(this.getDynamicValue('bookIsbn') || '').replace(/[^0-9Xx]/g, '').trim();
+    if (rawIsbn.length !== 10 && rawIsbn.length !== 13) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'ISBN inválido',
+        text: 'Introduce un ISBN válido de 10 o 13 dígitos (sin guiones o con guiones).',
+        confirmButtonColor: '#007782',
+      });
+      return;
+    }
+
+    this.lookingUpIsbn.set(true);
+    try {
+      const res = await fetch(
+        `https://openlibrary.org/api/books?bibkeys=ISBN:${encodeURIComponent(rawIsbn)}&format=json&jscmd=data`
+      );
+      const data = await res.json();
+      const book = data?.[`ISBN:${rawIsbn}`];
+
+      if (!book) {
+        Swal.fire({
+          icon: 'info',
+          title: 'Libro no encontrado',
+          text: 'No hemos encontrado ese ISBN en Open Library. Puedes rellenar los datos manualmente.',
+          confirmButtonColor: '#007782',
+        });
+        return;
+      }
+
+      const title = book.title || '';
+      const author = Array.isArray(book.authors) ? book.authors.map((a: any) => a.name).join(', ') : '';
+      const publisher = Array.isArray(book.publishers) ? book.publishers[0]?.name || '' : '';
+
+      this.setDynamicValue('bookIsbn', rawIsbn);
+      if (author) this.setDynamicValue('bookAuthor', author);
+      if (publisher) this.setDynamicValue('bookPublisher', publisher);
+
+      const patch: Record<string, any> = {};
+      if (title) patch['title'] = title;
+      if (publisher) {
+        if (this.availableBrandOptions().includes(publisher)) {
+          patch['brandName'] = publisher;
+        } else {
+          patch['brandName'] = '__custom__';
+          patch['customBrand'] = publisher;
+        }
+      }
+      this.sellForm.patchValue(patch);
+
+      Swal.mixin({
+        toast: true,
+        position: 'top-end',
+        showConfirmButton: false,
+        timer: 2200,
+      }).fire({
+        icon: 'success',
+        title: 'Datos del libro rellenados desde el ISBN',
+      });
+    } catch {
+      Swal.fire({
+        icon: 'error',
+        title: 'Error de conexión',
+        text: 'No se pudo consultar el ISBN ahora mismo. Puedes introducir los datos manualmente.',
+        confirmButtonColor: '#007782',
+      });
+    } finally {
+      this.lookingUpIsbn.set(false);
+    }
   }
 
   selectSize(size: string): void {
@@ -533,21 +942,52 @@ export class SellProductComponent implements OnInit {
 
     const formValues = this.sellForm.value;
     const selectedCategory = this.categories().find(c => c.id === formValues.categoryId);
-    const selectedBrand = this.brands().find(b => b.id === formValues.brandId);
+    const resolvedBrandName =
+      formValues.brandName === '__custom__'
+        ? String(formValues.customBrand || '').trim() || 'Sin marca'
+        : String(formValues.brandName || '').trim() || 'Vintage Archive';
+    const matchedDbBrand = this.brands().find(
+      b => b.name.toLowerCase() === resolvedBrandName.toLowerCase()
+    );
+
+    // Adjuntar ficha de especificaciones dinámicas a la descripción
+    const profile = this.activeCategoryProfile();
+    const dyn = this.dynamicValues();
+    const extraSpecs: string[] = [];
+
+    if (profile.hasIsbnLookup && dyn['bookIsbn']) {
+      extraSpecs.push(`ISBN: ${dyn['bookIsbn']}`);
+    }
+    for (const field of profile.fields) {
+      const val = dyn[field.key];
+      if (field.type === 'checkbox') {
+        if (val) extraSpecs.push(`${field.label}: Sí`);
+      } else if (val && String(val).trim()) {
+        extraSpecs.push(`${field.label}: ${String(val).trim()}`);
+      }
+    }
+
+    const finalDescription =
+      extraSpecs.length > 0
+        ? `${formValues.description}\n\n--- Detalles del artículo ---\n${extraSpecs.join('\n')}`
+        : formValues.description;
 
     const payload: any = {
       title: formValues.title,
-      description: formValues.description,
+      description: finalDescription,
       price: Number(formValues.price),
       size: formValues.size,
+      color: dyn['color'] ? String(dyn['color']).trim() : undefined,
       condition: formValues.condition,
       categoryId: formValues.categoryId,
       category: selectedCategory?.name || 'Vintage',
-      brandId: formValues.brandId,
-      brand: selectedBrand?.name || 'Vintage Archive',
+      brand: resolvedBrandName,
       image: imgs[0]?.url,
       images: imgs.map(i => i.url)
     };
+    if (matchedDbBrand?.id) {
+      payload.brandId = matchedDbBrand.id;
+    }
 
     const user = this.authStore.user();
     if (user?.id) {

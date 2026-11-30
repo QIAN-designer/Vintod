@@ -206,7 +206,9 @@ const buildDynamicWhere = (filters = {}, isDeleted = false) => {
         });
     }
 
-    if (filters.categoryId) {
+    if (Array.isArray(filters.categoryIds) && filters.categoryIds.length > 0) {
+        andConditions.push({ categoryId: { in: filters.categoryIds } });
+    } else if (filters.categoryId) {
         andConditions.push({ categoryId: filters.categoryId });
     } else if (filters.category) {
         andConditions.push({

@@ -2,23 +2,116 @@
   <div class="max-w-[1280px] mx-auto pt-4">
     <div class="flex flex-col w-full gap-8">
 
-      <!-- 1. Carousel de Categorías (Category Cards) -->
-      <section class="w-full bg-white/80 dark:bg-[#152125]/85 backdrop-blur-md border border-white/60 dark:border-white/10 rounded-3xl p-6 sm:p-8 shadow-sm transition-colors duration-300">
-        <app-carousel
-          badge="Categorías"
-          badgeIcon="category"
-          title="Explora por categorías clave"
-          subtitle="Prendas revisadas por la comunidad y listas para enviar"
-          [scrollStep]="380"
-        >
-          @for (cat of categories; track cat.id) {
-            <app-category-card
-              [category]="cat"
-              [active]="store.categoryFilter() === cat.name"
-              (selectCategory)="selectCategory($event)"
-            ></app-category-card>
+      <!-- 1. Explorador Jerárquico de Categorías y Subcategorías (3 niveles) -->
+      <section class="w-full bg-white/80 dark:bg-[#152125]/85 backdrop-blur-md border border-white/60 dark:border-white/10 rounded-3xl p-6 sm:p-8 shadow-sm transition-colors duration-300 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#007782] dark:text-[#4db8c4] bg-[#007782]/10 dark:bg-[#007782]/25 px-3 py-1 rounded-full mb-2">
+              <span class="material-symbols-outlined text-[14px]">category</span>
+              <span>Categorías</span>
+            </span>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-stone-100">
+              Explora por categorías y subcategorías
+            </h2>
+          </div>
+
+          @if (store.categoryFilter()) {
+            <button
+              type="button"
+              (click)="clearCategoryTree()"
+              class="inline-flex items-center gap-1.5 self-start sm:self-auto px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-stone-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-slate-600 dark:text-stone-300 hover:text-rose-600 transition-colors cursor-pointer"
+            >
+              <span class="material-symbols-outlined text-[15px]">close</span>
+              <span>Ver todas</span>
+            </button>
           }
-        </app-carousel>
+        </div>
+
+        <!-- Nivel 1: Categorías principales -->
+        @if (categoryTree().length > 0) {
+          <div class="flex flex-wrap gap-2">
+            @for (root of categoryTree(); track root.id) {
+              <button
+                type="button"
+                (click)="selectRootCategory(root)"
+                class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold border transition-all cursor-pointer"
+                [ngClass]="
+                  selectedRootSlug() === root.slug || store.categoryFilter() === root.slug
+                    ? 'bg-[#007782] text-white border-[#007782] shadow-xs'
+                    : 'bg-white/80 dark:bg-stone-900/80 text-slate-700 dark:text-stone-200 border-slate-200 dark:border-stone-700 hover:border-[#007782]'
+                "
+              >
+                {{ root.name }}
+              </button>
+            }
+          </div>
+
+          <!-- Nivel 2: Grupos de la categoría seleccionada -->
+          @if (activeGroups().length > 0) {
+            <div class="pt-3 border-t border-slate-100 dark:border-stone-800 space-y-2">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-stone-400">
+                Subcategorías
+              </p>
+              <div class="flex flex-wrap gap-2">
+                @for (group of activeGroups(); track group.id) {
+                  <button
+                    type="button"
+                    (click)="selectGroupCategory(group)"
+                    class="px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer"
+                    [ngClass]="
+                      selectedGroupSlug() === group.slug || store.categoryFilter() === group.slug
+                        ? 'bg-slate-900 dark:bg-stone-100 text-white dark:text-stone-900 border-transparent'
+                        : 'bg-slate-50 dark:bg-stone-800/80 text-slate-700 dark:text-stone-300 border-slate-200/80 dark:border-stone-700 hover:border-[#007782]'
+                    "
+                  >
+                    {{ group.name }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+
+          <!-- Nivel 3: Tipos específicos -->
+          @if (activeLeaves().length > 0) {
+            <div class="pt-3 border-t border-slate-100 dark:border-stone-800 space-y-2">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-stone-400">
+                Tipo de artículo
+              </p>
+              <div class="flex flex-wrap gap-1.5">
+                @for (leaf of activeLeaves(); track leaf.id) {
+                  <button
+                    type="button"
+                    (click)="selectLeafCategory(leaf)"
+                    class="px-3 py-1 rounded-full text-xs font-medium border transition-all cursor-pointer"
+                    [ngClass]="
+                      store.categoryFilter() === leaf.slug
+                        ? 'bg-[#007782]/15 dark:bg-[#007782]/30 text-[#007782] dark:text-[#4db8c4] border-[#007782]'
+                        : 'bg-white/70 dark:bg-stone-900/60 text-slate-600 dark:text-stone-300 border-slate-200/70 dark:border-stone-700/70 hover:border-[#007782]/60'
+                    "
+                  >
+                    {{ leaf.name }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        } @else {
+          <app-carousel
+            badge="Categorías"
+            badgeIcon="category"
+            title="Explora por categorías clave"
+            subtitle="Prendas revisadas por la comunidad y listas para enviar"
+            [scrollStep]="380"
+          >
+            @for (cat of categories; track cat.id) {
+              <app-category-card
+                [category]="cat"
+                [active]="store.categoryFilter() === cat.name"
+                (selectCategory)="selectCategory($event)"
+              ></app-category-card>
+            }
+          </app-carousel>
+        }
       </section>
 
       <!-- 2. Carousel de Locations / Hubs & Marcas (Location Cards) -->

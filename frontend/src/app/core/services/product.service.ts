@@ -141,6 +141,11 @@ export class ProductService {
     return this.http.get<ApiResponse<Category[]>>(url);
   }
 
+  getCategoryTree(activeOnly = true): Observable<ApiResponse<any[]>> {
+    const url = this.buildUrl(`${this.apiUrl}/categories/tree`, { active: activeOnly });
+    return this.http.get<ApiResponse<any[]>>(url);
+  }
+
   getProfiles(params?: Record<string, any>): Observable<ApiResponse<any[]>> {
     const url = this.buildUrl(`${this.apiUrl}/profiles`, params);
     return this.http.get<ApiResponse<any[]>>(url);

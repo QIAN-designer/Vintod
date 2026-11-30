@@ -50,7 +50,7 @@ export class HomeStore {
 
     try {
       const [categoriesRes, brandsRes, topSellersRes] = await Promise.all([
-        firstValueFrom(this.http.get<ApiResponse<Category[]>>(`${this.apiUrl}/categories`)).catch(() => null),
+        firstValueFrom(this.http.get<ApiResponse<Category[]>>(`${this.apiUrl}/categories?rootOnly=true&active=true`)).catch(() => null),
         firstValueFrom(this.http.get<ApiResponse<Brand[]>>(`${this.apiUrl}/brands`)).catch(() => null),
         firstValueFrom(this.http.get<ApiResponse<TopSeller[]>>(`${this.apiUrl}/users/top-sellers`)).catch(() => null),
       ]);

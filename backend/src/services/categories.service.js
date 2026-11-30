@@ -123,8 +123,14 @@ const deleteCategory = async (id) => {
   return categoriesRepo.remove(id);
 };
 
+const getCategoryTree = async (query = {}) => {
+  const activeOnly = query.active === 'false' || query.isActive === 'false' ? false : true;
+  return categoriesRepo.findTree(activeOnly);
+};
+
 module.exports = {
   getAllCategories,
+  getCategoryTree,
   getCategoryById,
   getCategoryBySlug,
   createCategory,

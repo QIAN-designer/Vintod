@@ -1,4 +1,5 @@
 const productsRepo = require("../repos/products.repo");
+const categoriesRepo = require("../repos/categories.repo");
 const AppError = require("./utils/appError");
 
 const getAllProducts = async (query = {}) => {
@@ -45,6 +46,15 @@ const getAllProducts = async (query = {}) => {
         color: color ? color.trim() : undefined,
         status: status ? status.trim() : undefined,
     };
+
+    // Expandir filtro de categoría a todas sus subcategorías descendientes
+    const categoryKey = filters.categoryId || filters.category;
+    if (categoryKey) {
+        const descendantIds = await categoriesRepo.getDescendantIds(categoryKey);
+        if (descendantIds.length > 0) {
+            filters.categoryIds = descendantIds;
+        }
+    }
 
     const rawActive = isActive !== undefined ? isActive : active;
     if (rawActive === "true" || rawActive === true) {

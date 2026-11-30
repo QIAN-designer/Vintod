@@ -17,6 +17,9 @@ const { authorizeRoles } = require('../middlewares/rbac.middleware');
 // 1. Obtener todas las categorías (validado con Zod: search, limit, offset, etc.)
 router.get('/', validate({ query: categoryQuerySchema }), categoriesCtrl.getCategories);
 
+// 1b. Obtener árbol jerárquico completo de categorías y subcategorías
+router.get('/tree', categoriesCtrl.getCategoryTree);
+
 // 2. Obtener categoría por slug
 router.get(
   '/slug/:slug',

@@ -8,16 +8,27 @@ const buildDynamicWhere = (filters = {}) => {
   }
 
   if (filters.rootOnly) {
-    where.parentId = null;
+    where.OR = [
+      { parentId: null },
+      { parentId: { isSet: false } },
+    ];
   } else if (filters.parentId) {
     where.parentId = filters.parentId;
   }
 
   if (filters.search) {
-    where.OR = [
-      { name: { contains: filters.search, mode: 'insensitive' } },
-      { slug: { contains: filters.search, mode: 'insensitive' } }
-    ];
+    const searchCondition = {
+      OR: [
+        { name: { contains: filters.search, mode: 'insensitive' } },
+        { slug: { contains: filters.search, mode: 'insensitive' } }
+      ]
+    };
+    if (where.OR) {
+      where.AND = [{ OR: where.OR }, searchCondition];
+      delete where.OR;
+    } else {
+      where.OR = searchCondition.OR;
+    }
   }
 
   return where;
@@ -126,8 +137,68 @@ const remove = async (id) => {
   });
 };
 
+const findTree = async (activeOnly = true) => {
+  const all = await prisma.category.findMany({
+    where: activeOnly ? { isActive: true } : {},
+    include: {
+      _count: {
+        select: { products: true }
+      }
+    },
+    orderBy: { name: 'asc' }
+  });
+
+  const byId = new Map();
+  for (const cat of all) {
+    byId.set(cat.id, { ...cat, children: [] });
+  }
+
+  const roots = [];
+  for (const node of byId.values()) {
+    if (node.parentId && byId.has(node.parentId)) {
+      byId.get(node.parentId).children.push(node);
+    } else if (!node.parentId) {
+      roots.push(node);
+    }
+  }
+
+  return roots;
+};
+
+const getDescendantIds = async (categoryIdOrSlug) => {
+  const isObjectId = /^[0-9a-fA-F]{24}$/.test(categoryIdOrSlug);
+  const all = await prisma.category.findMany({
+    select: { id: true, slug: true, name: true, parentId: true }
+  });
+
+  const target = all.find((c) =>
+    isObjectId
+      ? c.id === categoryIdOrSlug
+      : c.slug.toLowerCase() === categoryIdOrSlug.toLowerCase() ||
+        c.name.toLowerCase() === categoryIdOrSlug.toLowerCase()
+  );
+
+  if (!target) return [];
+
+  const result = new Set([target.id]);
+  let added = true;
+  while (added) {
+    added = false;
+    for (const c of all) {
+      if (c.parentId && result.has(c.parentId) && !result.has(c.id)) {
+        result.add(c.id);
+        added = true;
+      }
+    }
+  }
+
+  return Array.from(result);
+};
+
 module.exports = {
   findAll,
+  findTree,
+  getDescendantIds,
   findById,
   findBySlug,
   create,
