@@ -355,13 +355,15 @@ type ProfileTab = 'listings' | 'reviews';
         </section>
       }
 
-      <!-- APARTADO 2: VALORACIONES (Componente dedicado UserReviewsComponent) -->
+      <!-- APARTADO 2: VALORACIONES (Componente dedicado UserReviewsComponent + Agente IA) -->
       @if (activeTab() === 'reviews') {
         <app-user-reviews
           [useMyEndpoint]="true"
           [allowCreate]="false"
+          [showAiSummary]="true"
+          [targetUsername]="authStore.username()"
           heading="Valoraciones recibidas"
-          subtitle="Opiniones que otros usuarios han dejado sobre tu perfil y la media calculada automáticamente."
+          subtitle="Opiniones que otros usuarios han dejado sobre tu perfil, media calculada automáticamente y resumen con IA."
           (statsLoaded)="onReviewsStatsLoaded($event)"
         />
       }

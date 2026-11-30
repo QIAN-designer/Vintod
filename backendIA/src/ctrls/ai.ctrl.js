@@ -12,6 +12,18 @@ const askProductQuestion = async (req, res, next) => {
   }
 };
 
+const summarizeReviews = async (req, res, next) => {
+  try {
+    const result = await aiService.summarizeUserReviews(req.body);
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 const healthCheck = (req, res) => {
   res.status(200).json({
     success: true,
@@ -23,5 +35,6 @@ const healthCheck = (req, res) => {
 
 module.exports = {
   askProductQuestion,
+  summarizeReviews,
   healthCheck
 };

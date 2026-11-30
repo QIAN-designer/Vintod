@@ -16,6 +16,7 @@ import { Router } from '@angular/router';
 import Swal from 'sweetalert2';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { ReviewService, UserReview } from '../../../core/services/review.service';
+import { ReviewsAiSummaryComponent } from '../reviews-ai-summary/reviews-ai-summary.component';
 
 export interface ReviewStatsEvent {
   ratingAverage: number;
@@ -25,7 +26,7 @@ export interface ReviewStatsEvent {
 @Component({
   selector: 'app-user-reviews',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, DatePipe, DecimalPipe],
+  imports: [CommonModule, ReactiveFormsModule, DatePipe, DecimalPipe, ReviewsAiSummaryComponent],
   template: `
     <section class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -48,6 +49,16 @@ export interface ReviewStatsEvent {
           </div>
         </div>
       } @else {
+        <!-- Agente de IA que resume las valoraciones del perfil -->
+        @if (showAiSummary) {
+          <app-reviews-ai-summary
+            [username]="targetUsername"
+            [ratingAverage]="ratingAverage()"
+            [ratingCount]="ratingCount()"
+            [reviews]="reviews()"
+          />
+        }
+
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
           <!-- Columna Izquierda: Resumen de Media y Distribución -->
@@ -289,6 +300,7 @@ export class UserReviewsComponent implements OnInit, OnChanges {
   @Input() targetUsername?: string;
   @Input() useMyEndpoint = false;
   @Input() allowCreate = false;
+  @Input() showAiSummary = false;
   @Input() heading = 'Valoraciones y comentarios';
   @Input() subtitle = 'Opiniones publicadas por otros usuarios y media calculada automáticamente.';
 

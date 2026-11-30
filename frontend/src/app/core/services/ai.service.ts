@@ -27,6 +27,28 @@ export interface AskAiResponse {
   };
 }
 
+export interface ReviewSummaryInput {
+  rating: number;
+  comment?: string;
+  author?: string;
+  createdAt?: string;
+}
+
+export interface ReviewsSummaryData {
+  summary: string;
+  sentiment: 'positivo' | 'mixto' | 'negativo';
+  highlights: string[];
+  improvements: string[];
+  analyzedCount: number;
+  model?: string;
+  usage?: any;
+}
+
+export interface ReviewsSummaryResponse {
+  success: boolean;
+  data: ReviewsSummaryData;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -76,5 +98,17 @@ export class AiService {
     };
 
     return this.http.post<AskAiResponse>(`${this.aiUrl}/ask`, payload);
+  }
+
+  summarizeReviews(payload: {
+    username?: string;
+    ratingAverage?: number;
+    ratingCount?: number;
+    reviews: ReviewSummaryInput[];
+  }): Observable<ReviewsSummaryResponse> {
+    return this.http.post<ReviewsSummaryResponse>(
+      `${this.aiUrl}/reviews-summary`,
+      payload
+    );
   }
 }

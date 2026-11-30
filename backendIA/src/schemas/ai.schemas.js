@@ -37,7 +37,24 @@ const askCatalogSchema = z.object({
   ).optional().default([])
 });
 
+const summarizeReviewsSchema = z.object({
+  username: z.string().optional(),
+  ratingAverage: z.number().min(0).max(5).optional(),
+  ratingCount: z.number().int().min(0).optional(),
+  reviews: z
+    .array(
+      z.object({
+        rating: z.number().int().min(1).max(5),
+        comment: z.string().optional().default(''),
+        author: z.string().optional(),
+        createdAt: z.string().optional(),
+      })
+    )
+    .min(1, 'Se necesita al menos una valoración para generar un resumen'),
+});
+
 module.exports = {
   askProductSchema,
-  askCatalogSchema
+  askCatalogSchema,
+  summarizeReviewsSchema,
 };
