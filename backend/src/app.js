@@ -15,6 +15,8 @@ const brandsRouter = require('./routes/brands.routes');
 const likesRouter = require('./routes/likes.routes');
 const reviewsRouter = require('./routes/reviews.routes');
 const cartRouter = require('./routes/cart.routes');
+const ordersRouter = require('./routes/orders.routes');
+const bookingsRouter = require('./routes/bookings.routes');
 const notFound = require('./middlewares/notFound');
 const errorHandler = require('./middlewares/errorHandler');
 
@@ -68,6 +70,8 @@ app.use('/api/brands', brandsRouter);
 app.use('/api/likes', likesRouter);
 app.use('/api/reviews', reviewsRouter);
 app.use('/api/cart', cartRouter);
+app.use('/api/orders', ordersRouter);
+app.use('/api/bookings', bookingsRouter);
 
 // Manejo de rutas no encontradas (404)
 app.use(notFound);

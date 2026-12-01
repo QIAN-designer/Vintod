@@ -1,214 +1,183 @@
 # 🛍️ Vintod — Marketplace & Admin Platform
 
-Plataforma full-stack de compraventa de moda y artículos de segunda mano entre particulares inspirada en Vinted.  
-El sistema está construido siguiendo una **arquitectura desacoplada en capas (Layered Architecture)** en el backend y una **arquitectura modular basada en características (Feature-Based Architecture con Signals)** en el frontend.
+Plataforma full-stack de compraventa de moda circular y artículos de segunda mano entre particulares inspirada en Vinted.  
+El proyecto está estructurado en **tres servicios desacoplados**:
+- **Backend API REST (`backend/`, puerto `3000`)**: arquitectura en capas (Routes → Middlewares/Zod → Controllers → Services → Repositories → Prisma ORM + MongoDB Replica Set).
+- **Backend de IA (`backendIA/`, puerto `3001`)**: microservicio Express + **Groq SDK** para el asistente de catálogo/productos y el agente de resumen de valoraciones de usuarios.
+- **Frontend SPA (`frontend/`, puerto `4200`)**: Angular 18+ (Standalone Components, Angular Signals, Tailwind CSS con modo claro/oscuro, SweetAlert2 y Leaflet).
 
 ---
 
 ## 🏗️ Arquitectura del Sistema
 
-El proyecto implementa una arquitectura moderna cliente-servidor distribuida en dos subsistemas principales:
-
 ```mermaid
 flowchart TD
-    subgraph Frontend["Frontend SPA (Angular 18+)"]
-        UI["Páginas y Vistas (Standalone Components)"]
-        Store["Store Reactivo (Angular Signals)"]
-        Service["Capa de Servicios HTTP (ProductService / ApiService)"]
-        UI -->|Lee estado / Lanza acciones| Store
-        Store -->|Ejecuta peticiones| Service
+    subgraph Frontend["Frontend SPA (Angular 18+ · :4200)"]
+        UI["Páginas y Componentes Standalone"]
+        Store["Estado Reactivo (Angular Signals, sin auth en localStorage)"]
+        Int["Interceptores (Auth Refresh Queue, Error, Loading)"]
+        Map["Mapa Leaflet (OpenStreetMap claro/oscuro)"]
+        UI --> Store
+        UI --> Map
+        Store --> Int
     end
 
-    subgraph Backend["Backend API REST (Node.js & Express)"]
-        Routes["Rutas y Middlewares (Zod / ErrorHandler)"]
-        Controllers["Controladores (Req / Res)"]
-        Services["Servicios (Lógica de Negocio)"]
-        Repos["Repositorios (Acceso a Datos y Mapeos)"]
-        PrismaORM["Prisma Client (Transacciones y Relaciones)"]
-        
-        Routes --> Controllers
-        Controllers --> Services
-        Services --> Repos
-        Repos --> PrismaORM
+    subgraph Backend["Backend API REST (Node.js + Express · :3000)"]
+        Routes["Rutas y Middlewares (JWT httpOnly, RBAC, ABAC, Zod, Idempotencia)"]
+        Ctrls["Controladores"]
+        Services["Servicios (Bloqueo pesimista, Lógica de negocio)"]
+        Repos["Repositorios (Prisma ORM)"]
+        Routes --> Ctrls --> Services --> Repos
     end
 
-    subgraph Database["Persistencia (MongoDB Replica Set rs0)"]
+    subgraph BackendIA["Backend IA (Express + Groq SDK · :3001)"]
+        AIRoutes["/api/ai/ask · /api/ai/reviews-summary"]
+        Groq["Groq LLM API"]
+        AIRoutes --> Groq
+    end
+
+    subgraph Database["Persistencia (MongoDB Replica Set rs0 · :27017)"]
         DB[(Colecciones MongoDB)]
-        PrismaORM -->|Transacciones Atómicas| DB
+        Repos -->|Transacciones e Índices Únicos| DB
     end
 
-    Service -->|HTTP REST / JSON| Routes
+    Int -->|HTTP REST + Cookies httpOnly| Routes
+    UI -->|HTTP JSON| AIRoutes
 ```
 
 ---
 
-### 📂 Estructura del Código
+## 📂 Estructura del Proyecto
 
 ```text
-Vintod/
-├── backend/                             # API REST en Node.js + Express + Prisma ORM + MongoDB
+VIntod/
+├── backend/                             # API REST (Node.js + Express + Prisma ORM + MongoDB)
 │   ├── prisma/
-│   │   └── schema.prisma                # Esquema de datos, relaciones e integridad referencial
+│   │   └── schema.prisma                # 14 modelos con relaciones e índices únicos
 │   ├── src/
-│   │   ├── config/                      # Configuración de entorno y conexión PrismaClient
-│   │   ├── ctrls/                       # Controladores HTTP (manejo de request/response)
-│   │   ├── services/                    # Capa de servicios (reglas de negocio)
-│   │   ├── repos/                       # Repositorios (consultas Prisma, transacciones atómicas y mapeos)
-│   │   ├── routes/                      # Definición de endpoints y asociación de validadores
-│   │   ├── schemas/                     # Validaciones de esquemas de entrada con Zod
-│   │   └── middlewares/                 # Validadores, registro morgan y captura centralizada de errores
-│   ├── seed.js                          # Script de población inicial con datos de prueba realistas
+│   │   ├── config/                      # Conexión PrismaClient
+│   │   ├── ctrls/                       # auth, users, profiles, products, categories, brands, likes, reviews, cart
+│   │   ├── services/                    # Lógica de negocio (bloqueo pesimista, rotación JWT, medias, validaciones)
+│   │   ├── repos/                       # Acceso a datos con Prisma
+│   │   ├── routes/                      # Endpoints REST bajo /api/*
+│   │   ├── schemas/                     # Esquemas de validación Zod
+│   │   ├── middlewares/                 # auth (JWT + optionalJWT), rbac, abac, idempotency, validate, errorHandler
+│   │   └── utils/                       # JWT (jti UUID) y Argon2
+│   ├── seed.js                          # Seed inicial de usuarios, marcas y productos
+│   ├── seedCategories.js                # Seed idempotente de las 239 categorías y subcategorías (3 niveles)
 │   └── package.json
 │
-├── frontend/                            # SPA Angular (Standalone Components, Signals & Tailwind CSS)
-│   ├── src/app/
-│   │   ├── core/                        # Núcleo del sistema (singleton)
-│   │   │   ├── models/                  # Interfaces y tipos de TypeScript (Product, User, Brand...)
-│   │   │   ├── services/                # Servicios HTTP de comunicación API (ProductService, ApiService...)
-│   │   │   ├── store/                   # Estado reactivo global (ProductsStore con Signals)
-│   │   │   └── interceptors/            # Interceptores HTTP
-│   │   ├── shared/                      # Componentes reutilizables, modales, tablas y pipes
-│   │   │   ├── components/              # TableComponent, ModalComponent, SearchBar, Badge, Skeletons...
-│   │   │   └── pipes/                   # AppCurrencyPipe, AppDatePipe
-│   │   ├── layouts/                     # PublicLayout (Marketplace) y AdminLayout (Panel de control)
-│   │   └── features/                    # Módulos por dominio de negocio
-│   │       ├── products/                # Catálogo público, detalle, creación y edición
-│   │       │   ├── pages/               # ProductListComponent, ProductDetailComponent, ProductCreatePageComponent, ProductEditPageComponent
-│   │       │   └── components/          # ProductCardComponent, ProductSkeletonComponent, ProductFormComponent
-│   │       └── admin/                   # Módulos de administración
-│   │           ├── dashboard/           # Métricas, KPIs y últimas transacciones
-│   │           ├── products/            # Gestión del catálogo (edición modal, visibilidad, borrado)
-│   │           ├── recycle-bin/         # Papelera de reciclaje y reactivación de prendas (soft delete)
-│   │           ├── brands/              # Gestión de marcas y galerías
-│   │           ├── categories/          # Árbol de categorías
-│   │           ├── conditions/          # Estados de conservación
-│   │           ├── users/               # Gestión de usuarios y moderación
-│   │           └── orders/              # Supervisión de transacciones
+├── backendIA/                           # Microservicio de IA con Groq SDK
+│   ├── src/
+│   │   ├── routes/ai.routes.js          # /api/ai/health, /api/ai/ask, /api/ai/reviews-summary
+│   │   ├── ctrls/ai.ctrl.js
+│   │   ├── services/ai.service.js       # Asistente de catálogo/producto + Agente resumen de valoraciones
+│   │   └── schemas/ai.schemas.js
 │   └── package.json
 │
-├── docker-compose.yml                   # Contenedor MongoDB con Replica Set habilitado (rs0)
-├── .gitignore                           # Reglas de exclusión para Git
-└── README.md                            # Documentación integral del proyecto
+├── frontend/                            # SPA Angular 18+ (Standalone Components, Signals, Tailwind CSS)
+│   └── src/app/
+│       ├── core/
+│       │   ├── auth/                    # AuthStore (en memoria), AuthService, authInterceptor, guards
+│       │   ├── interceptors/            # errorInterceptor, loadingInterceptor
+│       │   ├── models/                  # Interfaces TypeScript
+│       │   ├── services/                # ProductService, ProfileService, LikeService, ReviewService, CartService, AiService, ThemeService
+│       │   └── store/                   # ProductsStore
+│       ├── shared/components/           # Navbar, Footer, FilterBar, ThemeToggle, UserReviews, ReviewsAiSummary, ProfileLocationMap (Leaflet)
+│       ├── layouts/                     # PublicLayout y AdminLayout
+│       └── features/
+│           ├── home/                    # Portada con categorías principales, marcas y top sellers
+│           ├── auth/                    # Login y Registro (rutas independientes sin navbar)
+│           ├── products/                # Catálogo (navegador 3 niveles), Shop Details (likes + añadir al carrito + valoraciones), Sell Product (campos dinámicos + ISBN)
+│           ├── favorites/               # Apartado /favorites con prendas con like
+│           ├── cart/                    # Carrito /cart con cantidades, totales e idempotencia
+│           ├── profile/                 # Perfil /profile (Editar desplegable, Mapa Leaflet por CP, Mis anuncios, Valoraciones + Agente IA)
+│           └── admin/                   # Dashboard, Productos, Papelera, Marcas, Categorías, Usuarios
+│
+├── start.js                             # Orquestador multiplataforma (backend + backendIA + frontend)
+├── start.sh                             # Script de arranque para Linux/macOS
+├── start.ps1                            # Script de arranque para Windows/PowerShell
+├── docker-compose.yml                   # MongoDB 7.0 con Replica Set rs0
+└── README.md
 ```
 
 ---
 
 ## 🛠️ Stack Tecnológico
 
-### Backend
-* **Entorno de ejecución:** [Node.js](https://nodejs.org/) (v18+)
+### Backend & IA
+* **Runtime:** [Node.js](https://nodejs.org/) (v18+)
 * **Framework Web:** [Express.js](https://expressjs.com/)
-* **Base de Datos:** [MongoDB](https://www.mongodb.com/) (con soporte de transacciones multinivel y Replica Set `rs0`)
-* **ORM:** [Prisma ORM](https://www.prisma.io/) (v5.22+)
-* **Validación de Datos:** [Zod](https://zod.dev/)
-* **Seguridad y Utilidades:** [Helmet](https://helmetjs.github.io/), [CORS](https://www.npmjs.com/package/cors), [Morgan](https://github.com/expressjs/morgan), [dotenv](https://www.npmjs.com/package/dotenv)
+* **Base de Datos:** [MongoDB](https://www.mongodb.com/) (Replica Set `rs0`)
+* **ORM:** [Prisma ORM](https://www.prisma.io/) (v5.22)
+* **Seguridad y Auth:** [Argon2](https://www.npmjs.com/package/argon2), [JWT](https://www.npmjs.com/package/jsonwebtoken) en cookies `httpOnly`, [Helmet](https://helmetjs.github.io/), [CORS](https://www.npmjs.com/package/cors), [Zod](https://zod.dev/)
+* **Inteligencia Artificial:** [Groq SDK](https://www.npmjs.com/package/groq-sdk) (`backendIA`)
 
 ### Frontend
-* **Framework:** [Angular 18+](https://angular.dev/) (100% Standalone Components)
-* **Gestión de Estado:** [Angular Signals](https://angular.dev/guide/signals) (estado reactivo optimista en tiempo real con `signal`, `computed` y `update`)
-* **Estilos y Maquetación:** [Tailwind CSS](https://tailwindcss.com/)
-* **Componentes de Carga:** [ngx-skeleton-loader](https://www.npmjs.com/package/ngx-skeleton-loader) para feedback visual esqueleto durante la carga
-* **Alertas y Notificaciones:** [SweetAlert2](https://sweetalert2.github.io/)
-* **Control de Tipos:** TypeScript estricto con soporte de `withComponentInputBinding` en enrutamiento
+* **Framework:** [Angular 18+](https://angular.dev/) (Standalone Components + Signals + `APP_INITIALIZER`)
+* **Estilos:** [Tailwind CSS](https://tailwindcss.com/) con soporte completo de **modo claro y oscuro**
+* **Mapas:** [Leaflet](https://leafletjs.com/) + OpenStreetMap + Nominatim (geocodificación por Código Postal)
+* **UI / Feedback:** [SweetAlert2](https://sweetalert2.github.io/), [ngx-skeleton-loader](https://www.npmjs.com/package/ngx-skeleton-loader), Material Symbols
 
 ---
 
-## 💾 Modelo de Datos e Integridad Referencial
-
-La base de datos sigue un modelo relacional normalizado sobre MongoDB con reglas explícitas de **integridad referencial**:
+## 💾 Modelo de Datos (Prisma + MongoDB)
 
 ```mermaid
 erDiagram
     ROLE ||--o{ USER : "tiene"
-    USER ||--o{ PRODUCT : "publica (vendedor)"
-    CATEGORY ||--o{ CATEGORY : "jerarquía (padre/hijo)"
+    USER ||--|| PROFILE : "posee"
+    USER ||--o{ PRODUCT : "publica"
+    USER ||--o{ REFRESH_TOKEN : "sesiones"
+    USER ||--o{ LIKE : "da like"
+    USER ||--o{ REVIEW : "escribe / recibe"
+    USER ||--|| CART : "tiene"
+    USER ||--o{ IDEMPOTENCY_KEY : "claves"
+    CATEGORY ||--o{ CATEGORY : "jerarquia 3 niveles"
     CATEGORY ||--o{ PRODUCT : "clasifica"
     BRAND ||--o{ PRODUCT : "marca"
     PRODUCT ||--o{ PRODUCT_VARIANT : "contiene (Cascade)"
+    PRODUCT ||--o{ LIKE : "recibe (Cascade)"
     PRODUCT_VARIANT ||--o{ PRODUCT_IMAGE : "fotos (Cascade)"
-
-    ROLE {
-        ObjectId id PK
-        string name UK
-        string description
-        boolean isActive
-    }
-
-    USER {
-        ObjectId id PK
-        string username UK
-        string email UK
-        string password
-        string avatarUrl
-        ObjectId roleId FK
-    }
-
-    CATEGORY {
-        ObjectId id PK
-        string name
-        string slug UK
-        ObjectId parentId FK
-        boolean isActive
-    }
-
-    BRAND {
-        ObjectId id PK
-        string name UK
-        string slug UK
-        string logoUrl
-        string[] images
-        boolean isActive
-    }
-
-    PRODUCT {
-        ObjectId id PK
-        string title
-        string slug UK
-        string description
-        string status
-        boolean isActive
-        datetime deletedAt
-        ObjectId sellerId FK
-        ObjectId categoryId FK
-        ObjectId brandId FK
-    }
-
-    PRODUCT_VARIANT {
-        ObjectId id PK
-        string sku UK
-        string size
-        string color
-        string condition
-        float price
-        int stock
-        ObjectId productId FK
-    }
-
-    PRODUCT_IMAGE {
-        ObjectId id PK
-        string url
-        string altText
-        boolean isCover
-        int sortOrder
-        string entityType
-        ObjectId entityId
-        ObjectId variantId FK
-    }
+    PRODUCT_VARIANT ||--o{ CART_ITEM : "en carrito (Cascade)"
+    CART ||--o{ CART_ITEM : "contiene (Cascade)"
 ```
 
-### Reglas de Integridad Referencial Aplicadas:
-1. **Borrado en Cascada (`onDelete: Cascade`):**
-   * Al eliminar un `Product`, sus `ProductVariant` asociadas se eliminan en cascada.
-   * Al eliminar una variante, todas sus `ProductImage` se purgan automáticamente para evitar imágenes huérfanas.
-2. **Restricción de Borrado (`onDelete: Restrict`):**
-   * No se permite borrar una `Brand` o `Category` si existen prendas activas vinculadas.
-   * No se permite borrar un `User` si tiene publicaciones en el catálogo.
-3. **Persistencia Transaccional Atómica:**
-   * La creación de productos, variantes e imágenes se ejecuta dentro de un bloque **`prisma.$transaction(async tx => { ... })`**, asegurando que si algún paso falla se produzca un *rollback* completo.
-4. **Estructura del SKU:**
-   * Código de seguimiento único generado automáticamente con el formato: `SKU-[SLUG_DEL_PRODUCTO]-[INDICE_VARIANTE]`.
-5. **Borrado Lógico (*Soft Delete*):**
-   * Las bajas de prendas establecen la marca temporal `deletedAt`, manteniendo la integridad histórica y permitiendo su reactivación instantánea desde la papelera.
+### Reglas de Integridad y Concurrencia Aplicadas
+1. **Autenticación segura sin `localStorage`:**
+   * Los tokens viajan en cookies `httpOnly` (`access_token` y `refresh_token`). Al recargar la página (`APP_INITIALIZER`), la sesión se restaura mediante `GET /api/auth/me`.
+   * El interceptor de Angular gestiona una cola compartida de `POST /api/auth/refresh` ante `401` y fuerza `POST /api/auth/logout` si el `refresh_token` caduca.
+   * Al cerrar sesión se eliminan físicamente los `RefreshToken` en BD y se revoca el `access_token` vigente en `backlist`.
+2. **Likes sin duplicados:**
+   * Índice único compuesto `@@unique([userId, productId])` en `likes` + validación de servicio que devuelve **`409 Conflict`** si se intenta dar like dos veces.
+3. **Valoraciones inmutables:**
+   * Índice único `@@unique([authorId, targetUserId])` en `reviews`, prohibición de autovalorarse (`400`) y bloqueo explícito de borrado (`DELETE /api/reviews/:id` → **`403 Forbidden`**).
+4. **Carrito con Bloqueo Pesimista e Idempotencia:**
+   * **Bloqueo pesimista atómico** en `Cart` (`lockedBy`, `lockedUntil` con TTL anti-deadlock y reintentos con backoff; devuelve **`423 Locked`** si persiste el bloqueo) para serializar escrituras concurrentes y evitar sobreventa de stock.
+   * **Idempotencia** mediante la colección `DB_idempotency_keys` y cabecera `Idempotency-Key` (reproducción de respuesta con `X-Idempotent-Replayed: true` o **`409 Conflict`** si cambia el payload o sigue en curso).
+
+---
+
+## 🎯 Funcionalidades Principales
+
+### 🛒 Marketplace, Catálogo y Venta
+* **Árbol de 239 Categorías y Subcategorías (3 niveles):** Mujer, Hombre, Niños y Bebés, Hogar, Electrónica, Entretenimiento, Mascotas y Deporte y aire libre, con filtrado jerárquico (filtrar por una categoría padre incluye todas sus subcategorías).
+* **Barra de Filtros Dinámica:** Categorías reales desde `/api/categories/tree`, marcas y tallas adaptadas a cada categoría, filtro de estado, slider dual de precio y ordenación.
+* **Publicar Prenda (`/products/new`):** Selector en cascada de 3 desplegables y **campos dinámicos por categoría** (ej. **Libros** con autocompletado por **ISBN** vía Open Library, **Electrónica** con modelo/almacenamiento/RAM/batería, **Calzado** con tallas EU, **Belleza** con precintado, **Hogar**, **Mascotas**, **Deporte**, etc.).
+* **Shop Details (`/products/:id` y `/shop/:slug`):** Galería de imágenes, componente exclusivo `ProductLikeButton`, botón **Añadir al carrito**, valoraciones del vendedor y chatbot IA.
+
+### ❤️ Favoritos y Carrito
+* **Favoritos (`/favorites`):** Accesible desde el icono de corazón en la navbar, muestra las prendas con like real en MongoDB (`GET /api/likes/me`).
+* **Carrito (`/cart`):** Accesible desde el icono con contador en vivo en la navbar; permite añadir variantes, ajustar cantidades respetando stock, eliminar artículos y vaciar el carrito con idempotencia y bloqueo pesimista.
+
+### 👤 Perfil de Usuario (`/profile`)
+* **Editar perfil desplegable:** Botón **Editar perfil** que despliega y oculta el formulario de edición pública.
+* **Mapa Leaflet por Código Postal:** Muestra la ubicación aproximada (radio de privacidad) geocodificada según el CP del usuario con estilo reactivo a **modo claro y modo oscuro**.
+* **Mis anuncios:** Listado de prendas publicadas por el usuario con acceso directo a edición.
+* **Valoraciones + Agente IA:** Media global calculada automáticamente, distribución por estrellas (`5★ → 1★`), listado de comentarios y **Agente IA (Vintod AI / Groq)** que resume la reputación, puntos fuertes y aspectos a tener en cuenta.
+
+### 🛡️ Panel de Administración (`/admin`)
+* Dashboard con KPIs, gestión de prendas, papelera de reciclaje (`soft delete` + restauración), gestión de usuarios, marcas y categorías.
 
 ---
 
@@ -216,114 +185,76 @@ erDiagram
 
 ### 1. Prerrequisitos
 * [Node.js](https://nodejs.org/) (v18+)
-* [Docker](https://www.docker.com/) y Docker Compose (o una instancia local/remota de MongoDB con Replica Set habilitado).
+* [Docker](https://www.docker.com/) y Docker Compose (MongoDB 7.0 con Replica Set `rs0`)
+* Clave de API de [Groq](https://console.groq.com/) para `backendIA/.env` (`GROQ_API_KEY`)
 
-### 2. Iniciar MongoDB con Replica Set
-Desde la raíz del proyecto:
+### 2. Iniciar MongoDB con Replica Set `rs0`
 ```bash
 docker compose up -d
 ```
-> Esto iniciará un contenedor MongoDB en el puerto `27017` con el replica set `rs0` requerido por las transacciones de Prisma.
+
+### 3. Instalar dependencias y preparar la BBDD
+```bash
+npm --prefix backend install
+npm --prefix backendIA install
+npm --prefix frontend install
+
+cd backend
+npx prisma generate
+npx prisma db push
+npm run seed
+npm run seed:categories
+cd ..
+```
+
+Variables de entorno de ejemplo:
+* `backend/.env`:
+  ```ini
+  PORT=3000
+  DATABASE_URL=mongodb://<usuario>:<contraseña>@127.0.0.1:27017/vintod_db?authSource=admin&replicaSet=rs0&directConnection=true
+  JWT_SECRET=tu_clave_secreta_jwt
+  JWT_REFRESH_SECRET=tu_clave_secreta_refresh
+  ```
+* `backendIA/.env`:
+  ```ini
+  PORT=3001
+  GROQ_API_KEY=tu_api_key_de_groq
+  GROQ_MODEL=openai/gpt-oss-20b
+  ```
+
+### 4. Arrancar todo a la vez (`backend` + `backendIA` + `frontend`)
+Desde la raíz del proyecto:
+```bash
+# En Linux / macOS:
+./start.sh
+
+# En Windows (PowerShell):
+.\start.ps1
+
+# O multiplataforma con npm:
+npm start
+```
+
+Accesos:
+* **Marketplace Público:** [http://localhost:4200](http://localhost:4200)
+* **Panel Admin:** [http://localhost:4200/admin](http://localhost:4200/admin)
+* **Backend API:** [http://localhost:3000/api/products](http://localhost:3000/api/products)
+* **Backend IA:** [http://localhost:3001/api/ai/health](http://localhost:3001/api/ai/health)
 
 ---
 
-### 3. Configuración y Arranque del Backend
+## 📡 Principales Endpoints de la API
 
-1. Entra al directorio `backend`:
-   ```bash
-   cd backend
-   ```
-2. Instala las dependencias:
-   ```bash
-   npm install
-   ```
-3. Configura el archivo `.env`:
-   ```ini
-   PORT=3000
-   MONGODB_URI=mongodb://admin:erestonto@127.0.0.1:27017/vintod_db?authSource=admin&replicaSet=rs0&directConnection=true
-   DATABASE_URL=mongodb://admin:erestonto@127.0.0.1:27017/vintod_db?authSource=admin&replicaSet=rs0&directConnection=true
-   ```
-4. Sincroniza el esquema e inicializa el cliente Prisma:
-   ```bash
-   npx prisma generate
-   npx prisma db push
-   ```
-5. Poblar la base de datos con datos de prueba:
-   ```bash
-   npm run seed
-   ```
-6. Inicia el servidor backend en modo desarrollo:
-   ```bash
-   npm run dev
-   ```
-   * Servidor escuchando en: `http://localhost:3000`
-   * API base: `http://localhost:3000/api/products`
-
----
-
-### 4. Configuración y Arranque del Frontend
-
-1. En una nueva terminal, entra al directorio `frontend`:
-   ```bash
-   cd frontend
-   ```
-2. Instala las dependencias:
-   ```bash
-   npm install
-   ```
-3. Inicia la aplicación Angular:
-   ```bash
-   npm start
-   ```
-4. Accede desde tu navegador:
-   * **Marketplace Público:** [http://localhost:4200](http://localhost:4200)
-   * **Panel de Administración:** [http://localhost:4200/admin](http://localhost:4200/admin)
-
----
-
-## 🎯 Funcionalidades Principales
-
-### 🛒 Marketplace Público
-* **Catálogo Reactivo:** Exploración de prendas en tiempo real con carga diferida y *Skeleton Cards* animadas (`app-product-skeleton`).
-* **Detalle de Artículo:** Visualización completa con imágenes reales de la base de datos, tallas, estado de conservación y vendedor.
-* **Publicación y Edición (`ProductCreatePageComponent` & `ProductEditPageComponent`):** Formulario modularizado reutilizable (`ProductFormComponent`) con soporte para visibilidad y validación reactiva de campos.
-
-### 🛡️ Panel de Administración (`/admin`)
-* **Dashboard (`/admin`):** KPIs globales, valor total del catálogo y tabla rápida de moderación.
-* **Gestión de Prendas (`/admin/products`):** Auditoría del catálogo, activación/desactivación instantánea (`isActive`), edición modal con switch de visibilidad y borrado lógico.
-* **Papelera y Reactivación (`/admin/recycle-bin`):** Visualización de artículos eliminados (`deletedAt ≠ null`) con restauración instantánea al catálogo activo.
-* **Marcas y Categorías:** Moderación con soporte para banners, URLs de logos y jerarquías.
-
----
-
-## 📡 Endpoints de la API REST
-
-| Método | Endpoint | Descripción | Validación Zod |
-|---|---|---|---|
-| `GET` | `/api/products` | Obtener todos los productos activos (no eliminados) | — |
-| `GET` | `/api/products/deleted` | Obtener productos en papelera (`deletedAt ≠ null`) | — |
-| `GET` | `/api/products/:id` | Obtener detalle de prenda por ObjectId | `idParamSchema` |
-| `GET` | `/api/products/slug/:slug` | Obtener detalle de prenda por slug único | `slugParamSchema` |
-| `POST` | `/api/products` | Crear prenda con variante e imágenes (Transaccional) | `createProductSchema` |
-| `PUT` | `/api/products/:id` | Actualización completa de producto y variante | `updateProductSchema` |
-| `PATCH` | `/api/products/:id` | Actualización parcial de producto | `updateProductSchema` |
-| `PATCH` | `/api/products/:id/activate` | Activar visibilidad (`isActive: true`) | `idParamSchema` |
-| `PATCH` | `/api/products/:id/deactivate` | Pausar/ocultar visibilidad (`isActive: false`) | `idParamSchema` |
-| `DELETE` | `/api/products/:id` | Borrado lógico (*Soft delete*, asigna `deletedAt`) | `idParamSchema` |
-| `POST` | `/api/products/:id/restore` | Restaurar prenda eliminada (`deletedAt: null`) | `idParamSchema` |
-
----
-
-## 📦 Scripts Disponibles
-
-### Backend
-* `npm start`: Inicia el servidor en producción.
-* `npm run dev`: Inicia el servidor con recarga en caliente (`node --watch`).
-* `npm run seed`: Limpia y puebla la base de datos con colecciones iniciales de prueba.
-
-### Frontend
-* `npm start`: Inicia el servidor de desarrollo de Angular en `http://localhost:4200`.
-* `npm run build`: Compila la aplicación optimizada para producción en `dist/vintod-frontend`.
+| Módulo | Endpoints | Descripción |
+|---|---|---|
+| **Auth** | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `GET /api/auth/me`, `POST /api/auth/logout` | Registro, login, rotación de refresh tokens en BD, cookies `httpOnly` y revocación en `backlist` |
+| **Productos** | `GET/POST /api/products`, `GET /api/products/:id`, `GET /api/products/slug/:slug`, `PUT/PATCH/DELETE /api/products/:id`, `POST /api/products/:id/restore` | Catálogo con filtros jerárquicos, paginación, soft delete y restauración |
+| **Categorías** | `GET /api/categories`, `GET /api/categories/tree`, `POST/PUT/DELETE /api/categories/:id` | Listado, árbol anidado de 3 niveles y administración |
+| **Marcas / Perfiles** | `GET/POST/PUT/DELETE /api/brands`, `GET/PATCH /api/profiles/me`, `GET /api/profiles/:userId` | Gestión de marcas y perfiles públicos |
+| **Likes y Favoritos** | `GET /api/likes/me`, `GET/POST/DELETE /api/likes/product/:productId` | Likes con control `409` contra duplicados y listado de favoritos |
+| **Valoraciones** | `GET /api/reviews/me`, `GET/POST /api/reviews/user/:userId`, `DELETE /api/reviews/:reviewId` *(bloqueado `403`)* | Valoraciones con media automática y comentarios inmutables |
+| **Carrito** | `GET /api/cart`, `POST /api/cart/items`, `PATCH/DELETE /api/cart/items/:variantId`, `DELETE /api/cart` | Carrito protegido con bloqueo pesimista (`423`) e idempotencia (`DB_idempotency_keys`) |
+| **IA (`:3001`)** | `GET /api/ai/health`, `POST /api/ai/ask`, `POST /api/ai/reviews-summary` | Chatbot de catálogo/prendas y agente resumen de valoraciones con Groq |
 
 ---
 

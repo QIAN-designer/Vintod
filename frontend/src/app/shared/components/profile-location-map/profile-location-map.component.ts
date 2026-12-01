@@ -7,15 +7,38 @@ import {
   OnDestroy,
   SimpleChanges,
   ViewChild,
+  effect,
+  inject,
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import * as L from 'leaflet';
+import { ThemeService } from '../../../core/services/theme.service';
 
 @Component({
   selector: 'app-profile-location-map',
   standalone: true,
   imports: [CommonModule],
+  styles: [`
+    :host ::ng-deep .vintod-map-dark .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%);
+    }
+    :host ::ng-deep .vintod-map-dark .leaflet-control-zoom a {
+      background-color: #1c1917;
+      color: #e7e5e4;
+      border-color: #44403c;
+    }
+    :host ::ng-deep .vintod-map-dark .leaflet-control-zoom a:hover {
+      background-color: #292524;
+    }
+    :host ::ng-deep .vintod-map-dark .leaflet-control-attribution {
+      background-color: rgba(28, 25, 23, 0.85);
+      color: #a8a29e;
+    }
+    :host ::ng-deep .vintod-map-dark .leaflet-control-attribution a {
+      color: #4db8c4;
+    }
+  `],
   template: `
     <div class="bg-white/85 dark:bg-stone-900/85 backdrop-blur-md rounded-3xl border border-white/70 dark:border-stone-800 p-5 sm:p-6 shadow-sm space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -56,7 +79,10 @@ import * as L from 'leaflet';
           </p>
         </div>
       } @else {
-        <div class="relative rounded-2xl overflow-hidden border border-slate-200/80 dark:border-stone-700/80 h-64 sm:h-72 z-0">
+        <div
+          class="relative rounded-2xl overflow-hidden border border-slate-200/80 dark:border-stone-700/80 h-64 sm:h-72 z-0"
+          [class.vintod-map-dark]="themeService.darkMode()"
+        >
           <div #mapContainer class="w-full h-full"></div>
 
           @if (loading()) {
@@ -86,15 +112,29 @@ export class ProfileLocationMapComponent implements AfterViewInit, OnChanges, On
 
   @ViewChild('mapContainer') mapContainer?: ElementRef<HTMLDivElement>;
 
+  themeService = inject(ThemeService);
+
   loading = signal<boolean>(false);
   error = signal<string | null>(null);
   resolvedLabel = signal<string>('');
 
   private map: L.Map | null = null;
+  private tileLayer: L.TileLayer | null = null;
   private areaCircle: L.Circle | null = null;
   private centerMarker: L.CircleMarker | null = null;
   private viewReady = false;
   private lastQueryKey = '';
+
+  private readonly OSM_TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+  constructor() {
+    effect(() => {
+      const isDark = this.themeService.darkMode();
+      if (this.map) {
+        this.applyMapTheme(isDark);
+      }
+    });
+  }
 
   ngAfterViewInit(): void {
     this.viewReady = true;
@@ -129,12 +169,39 @@ export class ProfileLocationMapComponent implements AfterViewInit, OnChanges, On
       scrollWheelZoom: false,
     });
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 18,
-      attribution: '&copy; OpenStreetMap contributors',
-    }).addTo(this.map);
+    this.applyMapTheme(this.themeService.darkMode());
 
     return true;
+  }
+
+  private applyMapTheme(isDark: boolean): void {
+    if (!this.map) return;
+
+    if (!this.tileLayer) {
+      this.tileLayer = L.tileLayer(this.OSM_TILES, {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors',
+      }).addTo(this.map);
+    }
+
+    // Actualizar colores del círculo y marcador según el tema
+    const accent = isDark ? '#4db8c4' : '#007782';
+    const markerStroke = isDark ? '#0d1416' : '#ffffff';
+
+    if (this.areaCircle) {
+      this.areaCircle.setStyle({
+        color: accent,
+        fillColor: accent,
+        fillOpacity: isDark ? 0.24 : 0.18,
+      });
+    }
+
+    if (this.centerMarker) {
+      this.centerMarker.setStyle({
+        color: markerStroke,
+        fillColor: accent,
+      });
+    }
   }
 
   private async syncMap(): Promise<void> {
@@ -206,20 +273,24 @@ export class ProfileLocationMapComponent implements AfterViewInit, OnChanges, On
       if (this.areaCircle) this.areaCircle.remove();
       if (this.centerMarker) this.centerMarker.remove();
 
-      // Círculo de zona aproximada por privacidad (estilo Vinted)
+      // Círculo de zona aproximada por privacidad (estilo Vinted) con colores reactivos al tema
+      const isDark = this.themeService.darkMode();
+      const accent = isDark ? '#4db8c4' : '#007782';
+      const markerStroke = isDark ? '#0d1416' : '#ffffff';
+
       this.areaCircle = L.circle([lat, lon], {
         radius: 1200,
-        color: '#007782',
+        color: accent,
         weight: 2,
-        fillColor: '#007782',
-        fillOpacity: 0.18,
+        fillColor: accent,
+        fillOpacity: isDark ? 0.24 : 0.18,
       }).addTo(this.map);
 
       this.centerMarker = L.circleMarker([lat, lon], {
         radius: 7,
-        color: '#ffffff',
+        color: markerStroke,
         weight: 2,
-        fillColor: '#007782',
+        fillColor: accent,
         fillOpacity: 1,
       })
         .addTo(this.map)

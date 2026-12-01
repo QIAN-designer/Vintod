@@ -45,15 +45,6 @@ export const routes: Routes = [
         canActivate: [authGuard],
         loadComponent: () => import('./features/products/pages/product-edit/product-edit.component').then(m => m.ProductEditPageComponent)
       },
-      // Rutas de autenticación públicas
-      {
-        path: 'login',
-        loadComponent: () => import('./features/auth/login/login.component').then(m => m.LoginComponent)
-      },
-      {
-        path: 'register',
-        loadComponent: () => import('./features/auth/register/register.component').then(m => m.RegisterComponent)
-      },
       // Ruta privada de Perfil de Usuario
       {
         path: 'profile',
@@ -73,6 +64,16 @@ export const routes: Routes = [
         loadComponent: () => import('./features/cart/cart.component').then(m => m.CartComponent)
       }
     ]
+  },
+
+  // Rutas de autenticación sin Navbar ni Footer
+  {
+    path: 'login',
+    loadComponent: () => import('./features/auth/login/login.component').then(m => m.LoginComponent)
+  },
+  {
+    path: 'register',
+    loadComponent: () => import('./features/auth/register/register.component').then(m => m.RegisterComponent)
   },
 
   // Admin Dashboard Layout (Protegido por adminGuard)

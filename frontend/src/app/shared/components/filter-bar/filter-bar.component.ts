@@ -1,5 +1,13 @@
-import { Component, Input, Output, EventEmitter, signal } from '@angular/core';
+import { Component, Input, Output, EventEmitter, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ProductService } from '../../../core/services/product.service';
+import { resolveCategoryProfile } from '../../../features/products/config/category-fields.config';
+
+export interface FilterCategoryOption {
+  slug: string;
+  label: string;
+  depth: number;
+}
 
 export interface FilterCriteria {
   category: string;
@@ -74,7 +82,7 @@ export interface FilterCriteria {
             [class.text-cyan-700]="category"
             [class.dark:text-cyan-300]="category"
           >
-            <span>{{ category || 'Todas las categorías' }}</span>
+            <span>{{ currentCategoryLabel }}</span>
             <span class="material-symbols-outlined text-[16px] text-slate-400 dark:text-stone-400 transition-transform duration-200" [class.rotate-180]="openDropdown() === 'category'">
               expand_more
             </span>
@@ -82,7 +90,7 @@ export interface FilterCriteria {
 
           @if (openDropdown() === 'category') {
             <div class="fixed inset-0 z-30" (click)="closeDropdowns()"></div>
-            <div class="absolute left-0 top-full mt-2 w-52 bg-white/95 dark:bg-[#162125]/95 backdrop-blur-xl border border-slate-100 dark:border-white/10 rounded-2xl shadow-xl py-1.5 z-40 max-h-60 overflow-y-auto divide-y divide-slate-50 dark:divide-white/5">
+            <div class="absolute left-0 top-full mt-2 w-64 bg-white/95 dark:bg-[#162125]/95 backdrop-blur-xl border border-slate-100 dark:border-white/10 rounded-2xl shadow-xl py-1.5 z-40 max-h-72 overflow-y-auto divide-y divide-slate-50 dark:divide-white/5">
               <button
                 type="button"
                 (click)="selectCategoryOption('')"
@@ -94,17 +102,18 @@ export interface FilterCriteria {
                 <span>Todas las categorías</span>
                 @if (!category) { <span class="material-symbols-outlined text-[15px]">check</span> }
               </button>
-              @for (cat of categories; track cat) {
+              @for (cat of categoryOptions(); track cat.slug) {
                 <button
                   type="button"
-                  (click)="selectCategoryOption(cat)"
-                  class="w-full text-left px-4 py-2 text-xs font-medium hover:bg-[#007782]/10 dark:hover:bg-white/10 hover:text-[#007782] dark:hover:text-[#2dd4bf] flex items-center justify-between transition-colors text-slate-700 dark:text-stone-200"
-                  [class.font-bold]="category === cat"
-                  [class.text-cyan-700]="category === cat"
-                  [class.dark:text-cyan-300]="category === cat"
+                  (click)="selectCategoryOption(cat.slug)"
+                  class="w-full text-left py-2 pr-4 text-xs hover:bg-[#007782]/10 dark:hover:bg-white/10 hover:text-[#007782] dark:hover:text-[#2dd4bf] flex items-center justify-between transition-colors text-slate-700 dark:text-stone-200"
+                  [style.padding-left.px]="16 + cat.depth * 14"
+                  [class.font-bold]="cat.depth === 0 || category === cat.slug"
+                  [class.text-cyan-700]="category === cat.slug"
+                  [class.dark:text-cyan-300]="category === cat.slug"
                 >
-                  <span>{{ cat }}</span>
-                  @if (category === cat) { <span class="material-symbols-outlined text-[15px]">check</span> }
+                  <span class="truncate">{{ cat.label }}</span>
+                  @if (category === cat.slug) { <span class="material-symbols-outlined text-[15px] shrink-0">check</span> }
                 </button>
               }
             </div>
@@ -143,7 +152,7 @@ export interface FilterCriteria {
                 <span>Todas las marcas</span>
                 @if (!brand) { <span class="material-symbols-outlined text-[15px]">check</span> }
               </button>
-              @for (b of brands; track b) {
+              @for (b of availableBrands; track b) {
                 <button
                   type="button"
                   (click)="selectBrandOption(b)"
@@ -241,7 +250,7 @@ export interface FilterCriteria {
                 <span>Todas las tallas</span>
                 @if (!size) { <span class="material-symbols-outlined text-[15px]">check</span> }
               </button>
-              @for (sz of sizes; track sz) {
+              @for (sz of availableSizes; track sz) {
                 <button
                   type="button"
                   (click)="selectSizeOption(sz)"
@@ -348,7 +357,7 @@ export interface FilterCriteria {
         <div class="flex flex-wrap items-center gap-1.5">
           @if (category) {
             <span class="inline-flex items-center gap-1.5 bg-[#007782]/10 dark:bg-[#2dd4bf]/15 text-[#007782] dark:text-[#2dd4bf] border border-[#007782]/20 dark:border-[#2dd4bf]/30 px-3 py-0.5 rounded-full font-bold text-xs">
-              {{ category }}
+              {{ currentCategoryLabel }}
               <button type="button" (click)="onCategoryChange('')" class="hover:text-rose-600 font-bold cursor-pointer text-sm leading-none">×</button>
             </span>
           }
@@ -392,7 +401,9 @@ export interface FilterCriteria {
     </div>
   `
 })
-export class FilterBarComponent {
+export class FilterBarComponent implements OnInit {
+  private productService = inject(ProductService);
+
   @Input() category = '';
   @Input() brand = '';
   @Input() location = '';
@@ -416,10 +427,69 @@ export class FilterBarComponent {
   currentMin = 0;
   currentMax = 300;
 
-  categories = ['Vestidos', 'Zapatillas', 'Chaquetas', 'Bolsos', 'Vintage', 'Punto'];
-  brands = ['Nike', "Levi's", 'Adidas', 'Zara', 'Carhartt', 'Converse'];
+  categoryOptions = signal<FilterCategoryOption[]>([
+    { slug: 'mujer', label: 'Mujer', depth: 0 },
+    { slug: 'hombre', label: 'Hombre', depth: 0 },
+    { slug: 'ninos-y-bebes', label: 'Niños y Bebés', depth: 0 },
+    { slug: 'hogar', label: 'Hogar', depth: 0 },
+    { slug: 'electronica', label: 'Electrónica', depth: 0 },
+    { slug: 'entretenimiento', label: 'Entretenimiento', depth: 0 },
+    { slug: 'mascotas', label: 'Mascotas', depth: 0 },
+    { slug: 'deporte-y-aire-libre', label: 'Deporte y aire libre', depth: 0 },
+  ]);
+
+  dbBrandNames = signal<string[]>(['Nike', "Levi's", 'Adidas', 'Zara', 'Vans']);
   conditions = ['Nuevo con etiquetas', 'Muy bueno', 'Bueno', 'Con señales de uso'];
-  sizes = ['XS', 'S', 'M', 'L', 'XL', '38', '39', '40', '41', '42'];
+  defaultSizes = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '36', '38', '40', '42', '44', 'Única'];
+
+  ngOnInit(): void {
+    this.productService.getCategoryTree(true).subscribe({
+      next: (res) => {
+        if (res?.success && Array.isArray(res.data) && res.data.length > 0) {
+          const opts: FilterCategoryOption[] = [];
+          for (const root of res.data) {
+            opts.push({ slug: root.slug, label: root.name, depth: 0 });
+            for (const group of root.children || []) {
+              opts.push({ slug: group.slug, label: `${group.name}`, depth: 1 });
+            }
+          }
+          this.categoryOptions.set(opts);
+        }
+      },
+      error: () => {},
+    });
+
+    this.productService.getBrands().subscribe({
+      next: (res) => {
+        if (res?.success && Array.isArray(res.data) && res.data.length > 0) {
+          this.dbBrandNames.set(res.data.map((b: any) => b.name).filter(Boolean));
+        }
+      },
+      error: () => {},
+    });
+  }
+
+  get currentCategoryLabel(): string {
+    if (!this.category) return 'Todas las categorías';
+    const found = this.categoryOptions().find(
+      (c) => c.slug.toLowerCase() === this.category.toLowerCase() || c.label.toLowerCase() === this.category.toLowerCase()
+    );
+    return found ? found.label : this.category;
+  }
+
+  get availableBrands(): string[] {
+    if (this.category) {
+      return resolveCategoryProfile(this.category, this.dbBrandNames()).brands;
+    }
+    return this.dbBrandNames();
+  }
+
+  get availableSizes(): string[] {
+    if (this.category) {
+      return resolveCategoryProfile(this.category, this.dbBrandNames()).sizes;
+    }
+    return this.defaultSizes;
+  }
 
   sortOptions = [
     { label: 'Más recientes', value: 'createdAt:desc' },

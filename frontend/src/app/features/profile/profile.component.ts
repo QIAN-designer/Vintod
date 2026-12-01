@@ -1,12 +1,13 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule, DecimalPipe } from '@angular/common';
+import { CommonModule, CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import Swal from 'sweetalert2';
 import { AuthStore } from '../../core/auth/auth.store';
 import { ProfileService, ProfileApiResponse } from '../../core/services/profile.service';
 import { ProductService } from '../../core/services/product.service';
 import { ReviewService } from '../../core/services/review.service';
+import { BookingService, BookingItem } from '../../core/services/booking.service';
 import { Product } from '../../core/models/product.model';
 import { ProductCardComponent } from '../products/components/product-card/product-card.component';
 import {
@@ -15,7 +16,7 @@ import {
 } from '../../shared/components/user-reviews/user-reviews.component';
 import { ProfileLocationMapComponent } from '../../shared/components/profile-location-map/profile-location-map.component';
 
-type ProfileTab = 'listings' | 'reviews';
+type ProfileTab = 'listings' | 'bookings' | 'reviews';
 
 @Component({
   selector: 'app-profile',
@@ -24,6 +25,8 @@ type ProfileTab = 'listings' | 'reviews';
     CommonModule,
     ReactiveFormsModule,
     RouterLink,
+    CurrencyPipe,
+    DatePipe,
     DecimalPipe,
     ProductCardComponent,
     UserReviewsComponent,
@@ -253,8 +256,8 @@ type ProfileTab = 'listings' | 'reviews';
         [username]="authStore.username()"
       />
 
-      <!-- Navegación por Pestañas: Mis anuncios | Valoraciones -->
-      <div class="flex items-center gap-2 bg-white/75 dark:bg-stone-900/75 backdrop-blur-md p-1.5 rounded-full border border-white/70 dark:border-stone-800 w-fit shadow-2xs">
+      <!-- Navegación por Pestañas: Mis anuncios | Mis reservas | Valoraciones -->
+      <div class="flex flex-wrap items-center gap-2 bg-white/75 dark:bg-stone-900/75 backdrop-blur-md p-1.5 rounded-full border border-white/70 dark:border-stone-800 w-fit shadow-2xs">
         <button
           type="button"
           (click)="activeTab.set('listings')"
@@ -272,6 +275,26 @@ type ProfileTab = 'listings' | 'reviews';
             [ngClass]="activeTab() === 'listings' ? 'bg-white/20 text-white' : 'bg-slate-200/80 dark:bg-stone-800 text-slate-700 dark:text-stone-300'"
           >
             {{ myProducts().length }}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          (click)="activeTab.set('bookings')"
+          class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold transition-all cursor-pointer"
+          [ngClass]="
+            activeTab() === 'bookings'
+              ? 'bg-[#007782] text-white shadow-xs'
+              : 'text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-stone-100'
+          "
+        >
+          <span class="material-symbols-outlined text-[18px]">event_available</span>
+          <span>Mis reservas</span>
+          <span
+            class="px-2 py-0.5 rounded-full text-[11px] font-extrabold"
+            [ngClass]="activeTab() === 'bookings' ? 'bg-white/20 text-white' : 'bg-slate-200/80 dark:bg-stone-800 text-slate-700 dark:text-stone-300'"
+          >
+            {{ myBookings().length }}
           </span>
         </button>
 
@@ -365,7 +388,120 @@ type ProfileTab = 'listings' | 'reviews';
         </section>
       }
 
-      <!-- APARTADO 2: VALORACIONES (Componente dedicado UserReviewsComponent + Agente IA) -->
+      <!-- APARTADO 2: MIS RESERVAS -->
+      @if (activeTab() === 'bookings') {
+        <section class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-extrabold text-slate-900 dark:text-stone-100">Mis reservas realizadas</h2>
+              <p class="text-xs sm:text-sm text-slate-500 dark:text-stone-400">
+                Historial de prendas que has reservado a través de tu carrito.
+              </p>
+            </div>
+            <a
+              routerLink="/products"
+              class="inline-flex items-center gap-1.5 self-start sm:self-auto bg-white/80 dark:bg-stone-900/80 hover:bg-white dark:hover:bg-stone-900 border border-white/70 dark:border-stone-800 text-slate-700 dark:text-stone-200 hover:text-[#007782] dark:hover:text-[#4db8c4] text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-full shadow-2xs transition-all"
+            >
+              <span class="material-symbols-outlined text-[18px]">storefront</span>
+              <span>Explorar catálogo</span>
+            </a>
+          </div>
+
+          @if (loadingBookings()) {
+            <div class="space-y-3 animate-pulse">
+              @for (item of [1, 2, 3]; track item) {
+                <div class="h-28 bg-white/80 dark:bg-stone-900/80 border border-white/60 dark:border-stone-800 rounded-3xl"></div>
+              }
+            </div>
+          } @else if (myBookings().length === 0) {
+            <div class="bg-white/85 dark:bg-stone-900/85 backdrop-blur-md border border-white/70 dark:border-stone-800 rounded-3xl p-10 sm:p-14 text-center max-w-lg mx-auto shadow-sm">
+              <div class="w-16 h-16 rounded-full bg-[#007782]/10 dark:bg-[#007782]/25 text-[#007782] dark:text-[#4db8c4] mx-auto flex items-center justify-center mb-4">
+                <span class="material-symbols-outlined text-3xl">event_available</span>
+              </div>
+              <h3 class="text-lg font-bold text-slate-900 dark:text-stone-100">Aún no tienes reservas</h3>
+              <p class="text-sm text-slate-600 dark:text-stone-400 mt-2 mb-6">
+                Añade prendas a tu carrito y confirma tu pedido para ver tus reservas aquí.
+              </p>
+              <a
+                routerLink="/products"
+                class="inline-flex items-center gap-2 bg-[#007782] hover:bg-[#005f69] text-white px-6 py-3 rounded-full text-sm font-semibold shadow-sm transition-all"
+              >
+                <span class="material-symbols-outlined text-[18px]">explore</span>
+                <span>Explorar prendas</span>
+              </a>
+            </div>
+          } @else {
+            <div class="space-y-4">
+              @for (booking of myBookings(); track booking.id) {
+                <article class="bg-white/85 dark:bg-stone-900/85 backdrop-blur-md border border-white/70 dark:border-stone-800 rounded-3xl p-4 sm:p-5 shadow-2xs flex flex-col sm:flex-row gap-4 sm:items-center">
+                  <a
+                    [routerLink]="['/products', booking.product?.slug || booking.product?.id]"
+                    class="w-full sm:w-20 h-40 sm:h-24 rounded-2xl overflow-hidden bg-slate-100 dark:bg-stone-800 shrink-0 block"
+                  >
+                    <img
+                      [src]="booking.product?.image || 'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=400&auto=format&fit=crop&q=80'"
+                      [alt]="booking.product?.title || 'Prenda reservada'"
+                      class="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                    />
+                  </a>
+
+                  <div class="flex-1 min-w-0 space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-[#007782] dark:text-[#4db8c4]">
+                          {{ booking.product?.brand || 'Vintage' }} · Pedido #{{ booking.orderId.slice(-6).toUpperCase() }}
+                        </p>
+                        <a
+                          [routerLink]="['/products', booking.product?.slug || booking.product?.id]"
+                          class="text-base font-bold text-slate-900 dark:text-stone-100 hover:text-[#007782] dark:hover:text-[#4db8c4] line-clamp-1 transition-colors"
+                        >
+                          {{ booking.product?.title || 'Prenda' }}
+                        </a>
+                      </div>
+
+                      <span
+                        class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold"
+                        [ngClass]="
+                          booking.status === 'CONFIRMED'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-900/60'
+                            : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-900/60'
+                        "
+                      >
+                        <span class="w-1.5 h-1.5 rounded-full" [ngClass]="booking.status === 'CONFIRMED' ? 'bg-emerald-500' : 'bg-rose-500'"></span>
+                        <span>{{ booking.status === 'CONFIRMED' ? 'Confirmada' : 'Cancelada' }}</span>
+                      </span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-stone-400">
+                      @if (booking.product?.size) {
+                        <span class="bg-slate-100 dark:bg-stone-800 px-2.5 py-0.5 rounded-full font-semibold">
+                          Talla {{ booking.product?.size }}
+                        </span>
+                      }
+                      <span class="bg-slate-100 dark:bg-stone-800 px-2.5 py-0.5 rounded-full font-semibold">
+                        Cantidad: {{ booking.quantity }}
+                      </span>
+                      @if (booking.product?.seller?.username) {
+                        <span>Vendedor: &#64;{{ booking.product?.seller?.username }}</span>
+                      }
+                      <span>· {{ booking.createdAt | date:'dd/MM/yyyy HH:mm' }}</span>
+                    </div>
+                  </div>
+
+                  <div class="sm:text-right shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-stone-800 flex sm:block items-center justify-between">
+                    <span class="text-xs text-slate-500 dark:text-stone-400 sm:block">Importe</span>
+                    <p class="text-lg font-black text-slate-900 dark:text-stone-100 tabular-nums">
+                      {{ (booking.price * booking.quantity) | currency:'EUR':'symbol':'1.2-2' }}
+                    </p>
+                  </div>
+                </article>
+              }
+            </div>
+          }
+        </section>
+      }
+
+      <!-- APARTADO 3: VALORACIONES (Componente dedicado UserReviewsComponent + Agente IA) -->
       @if (activeTab() === 'reviews') {
         <app-user-reviews
           [useMyEndpoint]="true"
@@ -386,6 +522,8 @@ export class ProfilePageComponent implements OnInit {
   private profileService = inject(ProfileService);
   private productService = inject(ProductService);
   private reviewService = inject(ReviewService);
+  private bookingService = inject(BookingService);
+  private route = inject(ActivatedRoute);
   private fb = inject(FormBuilder);
 
   activeTab = signal<ProfileTab>('listings');
@@ -402,6 +540,10 @@ export class ProfilePageComponent implements OnInit {
   // Mis anuncios
   myProducts = signal<Product[]>([]);
   loadingProducts = signal<boolean>(true);
+
+  // Mis reservas
+  myBookings = signal<BookingItem[]>([]);
+  loadingBookings = signal<boolean>(true);
 
   // Resumen de valoraciones para la cabecera y el contador de la pestaña
   ratingAverage = signal<number>(0);
@@ -436,6 +578,21 @@ export class ProfilePageComponent implements OnInit {
     } else {
       this.loadingProducts.set(false);
     }
+
+    const initialTab = this.route.snapshot.queryParamMap.get('tab');
+    if (initialTab === 'bookings' || initialTab === 'reviews' || initialTab === 'listings') {
+      this.activeTab.set(initialTab);
+    }
+
+    this.bookingService.getMyBookings().subscribe({
+      next: (bookings) => {
+        this.myBookings.set(bookings || []);
+        this.loadingBookings.set(false);
+      },
+      error: () => {
+        this.loadingBookings.set(false);
+      }
+    });
 
     this.reviewService.getMyReviews().subscribe({
       next: (res) => {
