@@ -17,6 +17,7 @@ const reviewsRouter = require('./routes/reviews.routes');
 const cartRouter = require('./routes/cart.routes');
 const ordersRouter = require('./routes/orders.routes');
 const bookingsRouter = require('./routes/bookings.routes');
+const conversationsRouter = require('./routes/conversations.routes');
 const notFound = require('./middlewares/notFound');
 const errorHandler = require('./middlewares/errorHandler');
 
@@ -46,18 +47,25 @@ const allowedOrigins = [
 
 app.use(cors({
   origin: (origin, callback) => {
-    // Permitir peticiones sin origen (ej: curl, postman, apps móviles)
+    // Permitir peticiones sin origen (curl, postman, apps móviles) o en lista blanca
     if (!origin || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
-    return callback(null, true); // En desarrollo permitir origen dinámico
+    // En desarrollo permitir orígenes locales y de red LAN privada
+    if (
+      process.env.NODE_ENV !== 'production' &&
+      /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/.test(origin)
+    ) {
+      return callback(null, true);
+    }
+    return callback(new Error('Origen CORS no permitido'));
   },
   credentials: true, // Permitir envío y recepción de cookies
 }));
 
 // Middlewares de parsing del body y cookies
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ limit: '50mb', extended: true }));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ limit: '10mb', extended: true }));
 app.use(cookieParser()); // Habilitar lectura de req.cookies
 
 // Rutas base bajo /api
@@ -72,6 +80,7 @@ app.use('/api/reviews', reviewsRouter);
 app.use('/api/cart', cartRouter);
 app.use('/api/orders', ordersRouter);
 app.use('/api/bookings', bookingsRouter);
+app.use('/api/conversations', conversationsRouter);
 
 // Manejo de rutas no encontradas (404)
 app.use(notFound);

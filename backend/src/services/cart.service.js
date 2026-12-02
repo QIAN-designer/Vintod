@@ -1,5 +1,6 @@
 const AppError = require('./utils/appError');
 const cartRepo = require('../repos/cart.repo');
+const conversationsRepo = require('../repos/conversations.repo');
 
 const formatCart = (cart) => {
   const items = (cart.items || []).map((item) => {
@@ -93,17 +94,27 @@ const addItem = async (userId, { id_variant, quantity = 1 }) => {
       );
     }
 
+    // Si existe una oferta aceptada para este comprador y producto, aplicar agreedPrice automáticamente
+    const agreedConv = await conversationsRepo.findAgreedConversationForBuyerAndProduct(
+      userId,
+      variant.productId
+    );
+    const effectivePrice =
+      agreedConv && typeof agreedConv.agreedPrice === 'number' && agreedConv.agreedPrice > 0
+        ? agreedConv.agreedPrice
+        : variant.price;
+
     if (existingItem) {
       await cartRepo.updateCartItem(cart.id, id_variant, {
         quantity: newQuantity,
-        price: variant.price,
+        price: effectivePrice,
       });
     } else {
       await cartRepo.createCartItem({
         id_cart: cart.id,
         id_variant,
         quantity: newQuantity,
-        price: variant.price,
+        price: effectivePrice,
       });
     }
 
@@ -132,9 +143,18 @@ const updateItemQuantity = async (userId, variantId, quantity) => {
       );
     }
 
+    const agreedConv = await conversationsRepo.findAgreedConversationForBuyerAndProduct(
+      userId,
+      variant.productId
+    );
+    const effectivePrice =
+      agreedConv && typeof agreedConv.agreedPrice === 'number' && agreedConv.agreedPrice > 0
+        ? agreedConv.agreedPrice
+        : variant.price;
+
     await cartRepo.updateCartItem(cart.id, variantId, {
       quantity,
-      price: variant.price,
+      price: effectivePrice,
     });
 
     const updatedCart = await cartRepo.recalculateCartTotals(cart.id);

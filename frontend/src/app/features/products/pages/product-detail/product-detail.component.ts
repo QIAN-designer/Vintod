@@ -6,6 +6,8 @@ import { CartService } from '../../../../core/services/cart.service';
 import { AuthStore } from '../../../../core/auth/auth.store';
 import { ProductLikeButtonComponent } from '../../components/product-like-button/product-like-button.component';
 import { UserReviewsComponent } from '../../../../shared/components/user-reviews/user-reviews.component';
+import { MakeOfferModalComponent } from '../../../chat/components/make-offer-modal/make-offer-modal.component';
+import { ChatStore } from '../../../chat/store/chat.store';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
 import Swal from 'sweetalert2';
 
@@ -65,6 +67,7 @@ export interface ProductDetailItem {
     NgxSkeletonLoaderModule,
     ProductLikeButtonComponent,
     UserReviewsComponent,
+    MakeOfferModalComponent,
   ],
   template: `
     <div class="relative w-full pb-24 px-4 sm:px-6 lg:px-8 text-slate-900 dark:text-stone-100 transition-colors duration-300">
@@ -344,9 +347,43 @@ export interface ProductDetailItem {
                 />
               </div>
 
+              <!-- Botones de Negociación y Chat (solo para compradores) -->
+              @if (!isOwner() && prod.status === 'available') {
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3">
+                  <button
+                    type="button"
+                    (click)="openOfferModal()"
+                    class="w-full py-2.5 px-4 rounded-full border-2 border-[#007782] text-[#007782] dark:text-teal-300 hover:bg-[#007782]/10 font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  >
+                    <span class="material-symbols-outlined text-[18px]">sell</span>
+                    <span>Hacer oferta</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    (click)="handleAskSeller()"
+                    [disabled]="openingChat()"
+                    class="w-full py-2.5 px-4 rounded-full bg-white/70 dark:bg-[#16262b] hover:bg-white dark:hover:bg-[#1d3238] border border-slate-200/80 dark:border-white/10 text-slate-800 dark:text-stone-100 font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    <span class="material-symbols-outlined text-[18px]">chat</span>
+                    <span>{{ openingChat() ? 'Abriendo chat...' : 'Preguntar al vendedor' }}</span>
+                  </button>
+                </div>
+              }
+
             </div>
 
           </div>
+
+          <!-- Modal Hacer Oferta -->
+          <app-make-offer-modal
+            [open]="offerModalOpen()"
+            [productTitle]="prod.title"
+            [originalPrice]="prod.price"
+            [submitting]="sendingOffer()"
+            (closed)="offerModalOpen.set(false)"
+            (submitted)="handleSubmitOffer($event)"
+          />
 
           <!-- Apartado de Valoraciones y Comentarios del Vendedor -->
           @if (prod.seller.id && prod.seller.id !== 'vintod_seller') {
@@ -374,6 +411,7 @@ export class ProductDetailComponent implements OnInit {
 
   private productService = inject(ProductService);
   private cartService = inject(CartService);
+  private chatStore = inject(ChatStore);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   authStore = inject(AuthStore);
@@ -381,6 +419,9 @@ export class ProductDetailComponent implements OnInit {
   product = signal<ProductDetailItem | null>(null);
   activeImageIndex = signal<number>(0);
   addingToCart = signal<boolean>(false);
+  openingChat = signal<boolean>(false);
+  offerModalOpen = signal<boolean>(false);
+  sendingOffer = signal<boolean>(false);
   loading = signal<boolean>(true);
   error = signal<string | null>(null);
 
@@ -680,6 +721,77 @@ export class ProductDetailComponent implements OnInit {
       icon: 'success',
       confirmButtonColor: '#007782',
       confirmButtonText: 'Aceptar'
+    });
+  }
+
+  openOfferModal(): void {
+    if (!this.authStore.isAuthenticated()) {
+      this.router.navigate(['/login']);
+      return;
+    }
+    if (this.isOwner()) return;
+    this.offerModalOpen.set(true);
+  }
+
+  handleAskSeller(): void {
+    if (!this.authStore.isAuthenticated()) {
+      this.router.navigate(['/login']);
+      return;
+    }
+    const prod = this.product();
+    if (!prod || this.isOwner() || this.openingChat()) return;
+
+    this.openingChat.set(true);
+    this.chatStore.startOrGetConversation(prod.id).subscribe({
+      next: (conv) => {
+        this.openingChat.set(false);
+        this.router.navigate(['/messages', conv.id]);
+      },
+      error: (err) => {
+        this.openingChat.set(false);
+        Swal.fire({
+          icon: 'error',
+          title: 'No se pudo abrir el chat',
+          text: err?.error?.message || 'Inténtalo de nuevo más tarde.',
+          confirmButtonColor: '#007782',
+        });
+      },
+    });
+  }
+
+  handleSubmitOffer(ev: { amount: number; content?: string }): void {
+    const prod = this.product();
+    if (!prod || this.sendingOffer()) return;
+
+    this.sendingOffer.set(true);
+    this.chatStore.startOrGetConversation(prod.id).subscribe({
+      next: (conv) => {
+        this.chatStore.sendOffer(conv.id, ev.amount, ev.content).subscribe({
+          next: () => {
+            this.sendingOffer.set(false);
+            this.offerModalOpen.set(false);
+            this.router.navigate(['/messages', conv.id]);
+          },
+          error: (err) => {
+            this.sendingOffer.set(false);
+            Swal.fire({
+              icon: 'error',
+              title: 'No se pudo enviar la oferta',
+              text: err?.error?.message || 'Revisa el importe de la oferta.',
+              confirmButtonColor: '#007782',
+            });
+          },
+        });
+      },
+      error: (err) => {
+        this.sendingOffer.set(false);
+        Swal.fire({
+          icon: 'error',
+          title: 'No se pudo iniciar la conversación',
+          text: err?.error?.message || 'Inténtalo de nuevo.',
+          confirmButtonColor: '#007782',
+        });
+      },
     });
   }
 }

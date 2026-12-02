@@ -88,7 +88,7 @@ const createOrderAndBookingsFromCart = async ({ userId, cartId, cartItems }) => 
           orderId: order.id,
           variantId: item.id_variant,
           quantity: item.quantity,
-          price: subtotal,
+          price: item.price,
           status: 'CONFIRMED',
         },
         include: bookingInclude,

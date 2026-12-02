@@ -62,6 +62,23 @@ export const routes: Routes = [
         path: 'cart',
         canActivate: [authGuard],
         loadComponent: () => import('./features/cart/cart.component').then(m => m.CartComponent)
+      },
+      // Rutas privadas de Mensajería y Ofertas
+      {
+        path: 'messages',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/chat/pages/messages-page/messages-page.component').then(
+            m => m.MessagesPageComponent
+          )
+      },
+      {
+        path: 'messages/:id',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/chat/pages/messages-page/messages-page.component').then(
+            m => m.MessagesPageComponent
+          )
       }
     ]
   },
