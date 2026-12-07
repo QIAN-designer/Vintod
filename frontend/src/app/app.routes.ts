@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guard';
 import { adminGuard } from './core/auth/admin.guard';
+import { userRoleGuard } from './core/auth/user-role.guard';
 
 export const routes: Routes = [
   // Public Marketplace Layout
@@ -62,6 +63,15 @@ export const routes: Routes = [
         path: 'cart',
         canActivate: [authGuard],
         loadComponent: () => import('./features/cart/cart.component').then(m => m.CartComponent)
+      },
+      // Ruta privada de Pago con Stripe (exclusiva para rol USER)
+      {
+        path: 'checkout/:orderId',
+        canActivate: [authGuard, userRoleGuard],
+        loadComponent: () =>
+          import('./features/checkout/checkout-payment.component').then(
+            m => m.CheckoutPaymentComponent
+          )
       },
       // Rutas privadas de Mensajería y Ofertas
       {

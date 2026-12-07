@@ -289,7 +289,7 @@ type ProfileTab = 'listings' | 'bookings' | 'reviews';
           "
         >
           <span class="material-symbols-outlined text-[18px]">event_available</span>
-          <span>Mis reservas</span>
+          <span>Mis pedidos</span>
           <span
             class="px-2 py-0.5 rounded-full text-[11px] font-extrabold"
             [ngClass]="activeTab() === 'bookings' ? 'bg-white/20 text-white' : 'bg-slate-200/80 dark:bg-stone-800 text-slate-700 dark:text-stone-300'"
@@ -393,9 +393,9 @@ type ProfileTab = 'listings' | 'bookings' | 'reviews';
         <section class="space-y-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 class="text-xl font-extrabold text-slate-900 dark:text-stone-100">Mis reservas realizadas</h2>
+              <h2 class="text-xl font-extrabold text-slate-900 dark:text-stone-100">Mis pedidos y reservas</h2>
               <p class="text-xs sm:text-sm text-slate-500 dark:text-stone-400">
-                Historial de prendas que has reservado a través de tu carrito.
+                Historial de prendas que has reservado o pagado a través de tu carrito.
               </p>
             </div>
             <a
@@ -462,13 +462,32 @@ type ProfileTab = 'listings' | 'bookings' | 'reviews';
                       <span
                         class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold"
                         [ngClass]="
-                          booking.status === 'CONFIRMED'
+                          booking.order?.status === 'PAID' || booking.status === 'CONFIRMED'
                             ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-900/60'
-                            : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-900/60'
+                            : booking.status === 'PENDING' || booking.order?.status === 'PENDING'
+                              ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-900/60'
+                              : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-900/60'
                         "
                       >
-                        <span class="w-1.5 h-1.5 rounded-full" [ngClass]="booking.status === 'CONFIRMED' ? 'bg-emerald-500' : 'bg-rose-500'"></span>
-                        <span>{{ booking.status === 'CONFIRMED' ? 'Confirmada' : 'Cancelada' }}</span>
+                        <span
+                          class="w-1.5 h-1.5 rounded-full"
+                          [ngClass]="
+                            booking.order?.status === 'PAID' || booking.status === 'CONFIRMED'
+                              ? 'bg-emerald-500'
+                              : booking.status === 'PENDING' || booking.order?.status === 'PENDING'
+                                ? 'bg-amber-500'
+                                : 'bg-rose-500'
+                          "
+                        ></span>
+                        <span>
+                          {{
+                            booking.order?.status === 'PAID' || booking.status === 'CONFIRMED'
+                              ? 'Pagado'
+                              : booking.status === 'PENDING' || booking.order?.status === 'PENDING'
+                                ? 'Pendiente de pago'
+                                : 'Cancelado'
+                          }}
+                        </span>
                       </span>
                     </div>
 
@@ -488,11 +507,22 @@ type ProfileTab = 'listings' | 'bookings' | 'reviews';
                     </div>
                   </div>
 
-                  <div class="sm:text-right shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-stone-800 flex sm:block items-center justify-between">
-                    <span class="text-xs text-slate-500 dark:text-stone-400 sm:block">Importe</span>
-                    <p class="text-lg font-black text-slate-900 dark:text-stone-100 tabular-nums">
-                      {{ (booking.price * booking.quantity) | currency:'EUR':'symbol':'1.2-2' }}
-                    </p>
+                  <div class="sm:text-right shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-stone-800 flex sm:flex-col items-center sm:items-end justify-between gap-2">
+                    <div>
+                      <span class="text-xs text-slate-500 dark:text-stone-400 sm:block">Importe</span>
+                      <p class="text-lg font-black text-slate-900 dark:text-stone-100 tabular-nums">
+                        {{ (booking.price * booking.quantity) | currency:'EUR':'symbol':'1.2-2' }}
+                      </p>
+                    </div>
+                    @if ((booking.order?.status === 'PENDING' || booking.status === 'PENDING') && authStore.hasRole('USER')) {
+                      <a
+                        [routerLink]="['/checkout', booking.orderId]"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#007782] hover:bg-[#005f69] text-white text-xs font-bold shadow-2xs transition-all"
+                      >
+                        <span class="material-symbols-outlined text-[15px]">credit_card</span>
+                        <span>Pagar ahora</span>
+                      </a>
+                    }
                   </div>
                 </article>
               }
@@ -580,7 +610,9 @@ export class ProfilePageComponent implements OnInit {
     }
 
     const initialTab = this.route.snapshot.queryParamMap.get('tab');
-    if (initialTab === 'bookings' || initialTab === 'reviews' || initialTab === 'listings') {
+    if (initialTab === 'bookings' || initialTab === 'orders') {
+      this.activeTab.set('bookings');
+    } else if (initialTab === 'reviews' || initialTab === 'listings') {
       this.activeTab.set(initialTab);
     }
 

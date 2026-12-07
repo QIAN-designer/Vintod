@@ -83,7 +83,8 @@ import { BookingService, BookingItem } from '../../../core/services/booking.serv
           class="px-4 py-2.5 text-sm bg-white dark:bg-stone-900 text-slate-700 dark:text-stone-200 border border-slate-200 dark:border-stone-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#007782]"
         >
           <option value="ALL">Todos los estados</option>
-          <option value="CONFIRMED">Confirmadas</option>
+          <option value="PENDING">Pendientes de pago</option>
+          <option value="CONFIRMED">Confirmadas / Pagadas</option>
           <option value="CANCELLED">Canceladas</option>
         </select>
       </div>
@@ -167,11 +168,28 @@ import { BookingService, BookingItem } from '../../../core/services/booking.serv
                         [ngClass]="
                           booking.status === 'CONFIRMED'
                             ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-                            : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+                            : booking.status === 'PENDING'
+                              ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+                              : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
                         "
                       >
-                        <span class="w-1.5 h-1.5 rounded-full" [ngClass]="booking.status === 'CONFIRMED' ? 'bg-emerald-500' : 'bg-rose-500'"></span>
-                        {{ booking.status === 'CONFIRMED' ? 'Confirmada' : 'Cancelada' }}
+                        <span
+                          class="w-1.5 h-1.5 rounded-full"
+                          [ngClass]="
+                            booking.status === 'CONFIRMED'
+                              ? 'bg-emerald-500'
+                              : booking.status === 'PENDING'
+                                ? 'bg-amber-500'
+                                : 'bg-rose-500'
+                          "
+                        ></span>
+                        {{
+                          booking.status === 'CONFIRMED'
+                            ? 'Confirmada'
+                            : booking.status === 'PENDING'
+                              ? 'Pendiente de pago'
+                              : 'Cancelada'
+                        }}
                       </span>
                     </td>
                     <td class="px-5 py-3.5 text-xs text-slate-500 dark:text-stone-400 whitespace-nowrap">

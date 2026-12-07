@@ -4,6 +4,7 @@ import { Router, RouterLink } from '@angular/router';
 import Swal from 'sweetalert2';
 import { CartService, CartItemData } from '../../core/services/cart.service';
 import { BookingService } from '../../core/services/booking.service';
+import { AuthStore } from '../../core/auth/auth.store';
 
 @Component({
   selector: 'app-cart',
@@ -202,10 +203,10 @@ import { BookingService } from '../../core/services/booking.service';
                       <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                       <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                     </svg>
-                    <span>Confirmando reserva...</span>
+                    <span>Creando pedido...</span>
                   } @else {
-                    <span class="material-symbols-outlined text-[19px]">event_available</span>
-                    <span>Confirmar reserva / Tramitar pedido</span>
+                    <span class="material-symbols-outlined text-[19px]">lock</span>
+                    <span>Continuar al pago</span>
                   }
                 </button>
 
@@ -230,6 +231,7 @@ import { BookingService } from '../../core/services/booking.service';
 export class CartComponent implements OnInit {
   cartService = inject(CartService);
   private bookingService = inject(BookingService);
+  private authStore = inject(AuthStore);
   private router = inject(Router);
   busyVariantId = signal<string | null>(null);
   submittingOrder = signal<boolean>(false);
@@ -301,46 +303,35 @@ export class CartComponent implements OnInit {
   handleCheckout(): void {
     if (this.submittingOrder() || this.cartService.items().length === 0) return;
 
-    const totalItems = this.cartService.totalItems();
-    const totalPrice = this.cartService.totalPrice();
+    if (!this.authStore.hasRole('USER')) {
+      Swal.fire({
+        title: 'Acceso restringido',
+        text: 'Solo los usuarios con rol USER pueden realizar compras.',
+        icon: 'warning',
+        confirmButtonColor: '#007782',
+        confirmButtonText: 'Entendido',
+      });
+      return;
+    }
 
     this.submittingOrder.set(true);
     this.bookingService.createOrderFromCart().subscribe({
       next: (res) => {
         this.submittingOrder.set(false);
         this.cartService.resetLocalCart();
-
-        Swal.fire({
-          title: '¡Reserva confirmada!',
-          html: `
-            <div class="text-left text-sm text-slate-600 space-y-2 mt-2">
-              <p>Se ha registrado tu pedido <strong>#${res.order.id.slice(-6).toUpperCase()}</strong>.</p>
-              <p>Artículos reservados: <strong>${totalItems}</strong></p>
-              <p>Importe total: <strong>${totalPrice.toFixed(2)} €</strong></p>
-              <p class="text-xs text-slate-500">Puedes consultar todas tus reservas desde la pestaña "Mis reservas" en tu perfil.</p>
-            </div>
-          `,
-          icon: 'success',
-          showCancelButton: true,
-          confirmButtonColor: '#007782',
-          cancelButtonColor: '#64748b',
-          confirmButtonText: 'Ver mis reservas',
-          cancelButtonText: 'Seguir explorando',
-        }).then((result) => {
-          if (result.isConfirmed) {
-            this.router.navigate(['/profile'], { queryParams: { tab: 'bookings' } });
-          }
-        });
+        this.router.navigate(['/checkout', res.order.id]);
       },
       error: (err) => {
         this.submittingOrder.set(false);
-        Swal.fire({
-          title: 'No se pudo confirmar la reserva',
-          text: err?.error?.message || 'Ha ocurrido un error al tramitar tu pedido.',
-          icon: 'error',
-          confirmButtonColor: '#007782',
-          confirmButtonText: 'Entendido',
-        });
+        if (err?.status === 403) {
+          Swal.fire({
+            title: 'No se pudo iniciar el pedido',
+            text: err?.error?.error?.message || err?.error?.message || 'No tienes permiso para realizar esta compra.',
+            icon: 'error',
+            confirmButtonColor: '#007782',
+            confirmButtonText: 'Entendido',
+          });
+        }
       },
     });
   }

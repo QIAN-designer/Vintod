@@ -13,6 +13,31 @@ const createOrderFromCart = async (req, res, next) => {
   }
 };
 
+const checkout = async (req, res, next) => {
+  try {
+    const result = await ordersService.checkout(req.user.id);
+    res.status(201).json({
+      success: true,
+      message: 'Checkout iniciado correctamente.',
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const getOrderById = async (req, res, next) => {
+  try {
+    const order = await ordersService.getOrderByIdForBuyer(req.params.orderId, req.user.id);
+    res.status(200).json({
+      success: true,
+      data: order,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 const getMyBookings = async (req, res, next) => {
   try {
     const bookings = await ordersService.getMyBookings(req.user.id);
@@ -41,6 +66,8 @@ const getAllBookings = async (req, res, next) => {
 
 module.exports = {
   createOrderFromCart,
+  checkout,
+  getOrderById,
   getMyBookings,
   getAllBookings,
 };

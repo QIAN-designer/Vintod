@@ -7,4 +7,5 @@ export const environment = {
   production: false,
   apiUrl: `http://${apiHost}:3000/api`,
   aiUrl: `http://${apiHost}:3001/api/ai`,
+  stripePublishableKey: '',
 };

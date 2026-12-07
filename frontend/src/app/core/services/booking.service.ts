@@ -15,8 +15,13 @@ export interface BookingOrderSummary {
   id: string;
   total_price: number;
   total_items: number;
-  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | string;
+  status: 'PENDING' | 'PAID' | 'CONFIRMED' | 'CANCELLED' | string;
   createdAt: string;
+  payment?: {
+    id: string;
+    status: string;
+    paidAt?: string | null;
+  } | null;
 }
 
 export interface BookingProductSummary {
@@ -42,7 +47,7 @@ export interface BookingItem {
   variantId: string;
   quantity: number;
   price: number;
-  status: 'CONFIRMED' | 'CANCELLED' | string;
+  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | string;
   createdAt: string;
   updatedAt?: string;
   buyer: BookingBuyer | null;

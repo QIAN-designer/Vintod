@@ -2,6 +2,78 @@ const AppError = require('./utils/appError');
 const cartRepo = require('../repos/cart.repo');
 const ordersRepo = require('../repos/orders.repo');
 
+const isValidObjectId = (value) =>
+  typeof value === 'string' && /^[a-fA-F0-9]{24}$/.test(value);
+
+const formatOrder = (order) => {
+  if (!order) return null;
+
+  const items = (order.items || []).map((item) => {
+    const variant = item.variant;
+    const product = variant?.product;
+    const coverImg =
+      variant?.images?.find((img) => img.isCover)?.url ||
+      variant?.images?.[0]?.url ||
+      null;
+
+    return {
+      id: item.id,
+      orderId: item.orderId,
+      variantId: item.variantId,
+      quantity: item.quantity,
+      price: item.price,
+      subtotal: item.subtotal,
+      variant: variant
+        ? {
+            id: variant.id,
+            size: variant.size,
+            color: variant.color,
+            condition: variant.condition,
+            image: coverImg,
+          }
+        : null,
+      product: product
+        ? {
+            id: product.id,
+            title: product.title,
+            slug: product.slug,
+            status: product.status,
+            brand: product.brand?.name || 'Vintage',
+            category: product.category?.name || '',
+            sellerId: product.sellerId,
+            seller: {
+              id: product.seller?.id || product.sellerId,
+              username:
+                product.seller?.profile?.username ||
+                product.seller?.email?.split('@')[0] ||
+                'vendedor',
+            },
+          }
+        : null,
+    };
+  });
+
+  return {
+    id: order.id,
+    userId: order.userId,
+    total_price: order.total_price,
+    total_items: order.total_items,
+    status: order.status,
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
+    items,
+    payment: order.payment
+      ? {
+          id: order.payment.id,
+          status: order.payment.status,
+          amount: order.payment.amount,
+          currency: order.payment.currency,
+          paidAt: order.payment.paidAt,
+        }
+      : null,
+  };
+};
+
 const formatBooking = (b) => {
   const variant = b.variant;
   const product = variant?.product;
@@ -51,8 +123,8 @@ const formatBooking = (b) => {
 };
 
 /**
- * Convierte directamente el carrito del usuario en Order -> OrderItems -> Bookings
- * bajo bloqueo pesimista (sin checkout ni pasarela de pago en esta fase).
+ * Convierte el carrito del usuario en Order (PENDING) -> OrderItems -> Bookings
+ * bajo bloqueo pesimista reservando las prendas atómicamente.
  */
 const createOrderFromCart = async (userId) => {
   return await cartRepo.withCartLock(userId, async (cart) => {
@@ -75,6 +147,53 @@ const createOrderFromCart = async (userId) => {
   });
 };
 
+const checkout = async (userId) => {
+  const created = await createOrderFromCart(userId);
+
+  // Lazy require para evitar dependencia circular CommonJS con payments.service.js
+  const paymentsService = require('./payments.service');
+  const paymentIntent = await paymentsService.createOrReusePaymentIntent(
+    created.order.id,
+    userId
+  );
+
+  const detailedOrder = await ordersRepo.findOrderByIdWithDetails(created.order.id);
+
+  return {
+    order: formatOrder(detailedOrder) || created.order,
+    items: created.items,
+    bookings: created.bookings,
+    clientSecret: paymentIntent.clientSecret,
+    paymentIntent,
+  };
+};
+
+const getOrderByIdForBuyer = async (orderId, userId) => {
+  if (!isValidObjectId(orderId)) {
+    throw new AppError('ID de pedido inválido.', 400);
+  }
+
+  const order = await ordersRepo.findOrderByIdWithDetails(orderId);
+  if (!order) {
+    throw new AppError('Pedido no encontrado.', 404);
+  }
+
+  if (order.userId !== userId) {
+    throw new AppError('No tienes permiso para acceder a este pedido.', 403);
+  }
+
+  return formatOrder(order);
+};
+
+const markOrderAsPaid = async (orderId, options = {}) => {
+  const result = await ordersRepo.markOrderAsPaidTx(orderId, options);
+  return {
+    alreadyPaid: result.alreadyPaid,
+    order: formatOrder(result.order),
+    payment: result.payment,
+  };
+};
+
 const getMyBookings = async (userId) => {
   const bookings = await ordersRepo.findBookingsByUserId(userId);
   return bookings.map(formatBooking);
@@ -87,6 +206,10 @@ const getAllBookings = async () => {
 
 module.exports = {
   createOrderFromCart,
+  checkout,
+  getOrderByIdForBuyer,
+  markOrderAsPaid,
+  formatOrder,
   getMyBookings,
   getAllBookings,
 };

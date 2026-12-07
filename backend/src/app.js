@@ -16,6 +16,7 @@ const likesRouter = require('./routes/likes.routes');
 const reviewsRouter = require('./routes/reviews.routes');
 const cartRouter = require('./routes/cart.routes');
 const ordersRouter = require('./routes/orders.routes');
+const paymentsRouter = require('./routes/payments.routes');
 const bookingsRouter = require('./routes/bookings.routes');
 const conversationsRouter = require('./routes/conversations.routes');
 const notFound = require('./middlewares/notFound');
@@ -79,6 +80,7 @@ app.use('/api/likes', likesRouter);
 app.use('/api/reviews', reviewsRouter);
 app.use('/api/cart', cartRouter);
 app.use('/api/orders', ordersRouter);
+app.use('/api/payments', paymentsRouter);
 app.use('/api/bookings', bookingsRouter);
 app.use('/api/conversations', conversationsRouter);
 

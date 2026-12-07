@@ -53,6 +53,7 @@ model User {
   idempotencyKeys IdempotencyKey[]
   orders              Order[]
   bookings            Booking[]
+  payments            Payment[]
   buyerConversations  Conversation[]   @relation("BuyerConversations")
   sellerConversations Conversation[]   @relation("SellerConversations")
   sentMessages        Message[]        @relation("SentMessages")
@@ -379,13 +380,14 @@ model Order {
   userId      String      @db.ObjectId
   total_price Float       @default(0)
   total_items Int         @default(0)
-  status      String      @default("CONFIRMED") // "PENDING" | "CONFIRMED" | "CANCELLED"
+  status      String      @default("PENDING") // "PENDING" | "PAID" | "CONFIRMED" | "CANCELLED"
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   items       OrderItem[]
   bookings    Booking[]
+  payment     Payment?
 
   @@index([userId, createdAt(sort: Desc)])
   @@map("orders")
@@ -421,7 +423,7 @@ model Booking {
   variantId String         @db.ObjectId
   quantity  Int            @default(1)
   price     Float
-  status    String         @default("CONFIRMED") // "CONFIRMED" | "CANCELLED"
+  status    String         @default("PENDING") // "PENDING" | "CONFIRMED" | "CANCELLED"
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
 
@@ -478,4 +480,29 @@ model Message {
 
   @@index([conversationId, createdAt(sort: Asc)])
   @@map("messages")
+}
+
+// -------------------------------------------------------------
+// 20. PAGOS (Payments - Trazabilidad Stripe PaymentIntents)
+// -------------------------------------------------------------
+model Payment {
+  id                    String    @id @default(auto()) @map("_id") @db.ObjectId
+  orderId               String    @unique @db.ObjectId
+  userId                String    @db.ObjectId
+  amount                Float
+  currency              String    @default("eur")
+  provider              String    @default("STRIPE")
+  status                String    @default("PENDING") // "PENDING" | "PAID" | "FAILED" | "CANCELLED"
+  stripePaymentIntentId String?   @unique
+  idempotencyKey        String?   @unique
+  paidAt                DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  order                 Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([status])
+  @@map("payments")
 }

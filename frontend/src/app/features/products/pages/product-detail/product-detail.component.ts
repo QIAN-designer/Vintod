@@ -319,26 +319,37 @@ export interface ProductDetailItem {
 
               <!-- Barra de Acciones Inferiores -->
               <div class="flex flex-wrap items-center gap-3 mt-auto pt-4 border-t border-slate-100 dark:border-stone-800">
-                <!-- Botón "Añadir al carrito" -->
-                <button
-                  type="button"
-                  (click)="handleAddToCart()"
-                  [disabled]="addingToCart() || !prod.primaryVariantId"
-                  class="flex-1 rounded-full bg-[#007782] hover:bg-[#005f69] active:scale-[0.99] text-white font-semibold py-3.5 px-5 transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer text-sm sm:text-base disabled:opacity-50"
-                >
-                  <span class="material-symbols-outlined text-[20px]">add_shopping_cart</span>
-                  <span>{{ addingToCart() ? 'Añadiendo...' : 'Añadir al carrito' }}</span>
-                </button>
+                @if (prod.status && prod.status !== 'available') {
+                  <div class="flex-1 rounded-full bg-slate-100 dark:bg-stone-800 text-slate-600 dark:text-stone-300 font-semibold py-3.5 px-5 flex items-center justify-center gap-2 text-sm sm:text-base">
+                    <span class="material-symbols-outlined text-[20px]">
+                      {{ prod.status === 'sold' ? 'sell' : 'schedule' }}
+                    </span>
+                    <span>
+                      {{ prod.status === 'sold' ? 'Prenda vendida' : 'Prenda reservada' }}
+                    </span>
+                  </div>
+                } @else {
+                  <!-- Botón "Añadir al carrito" -->
+                  <button
+                    type="button"
+                    (click)="handleAddToCart()"
+                    [disabled]="addingToCart() || !prod.primaryVariantId"
+                    class="flex-1 rounded-full bg-[#007782] hover:bg-[#005f69] active:scale-[0.99] text-white font-semibold py-3.5 px-5 transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer text-sm sm:text-base disabled:opacity-50"
+                  >
+                    <span class="material-symbols-outlined text-[20px]">add_shopping_cart</span>
+                    <span>{{ addingToCart() ? 'Añadiendo...' : 'Añadir al carrito' }}</span>
+                  </button>
 
-                <!-- Botón Secundario "Comprar ahora" -->
-                <button
-                  type="button"
-                  (click)="handleBuyNow()"
-                  class="rounded-full border border-[#007782] text-[#007782] dark:text-[#4db8c4] dark:border-[#4db8c4] hover:bg-[#007782]/10 active:scale-[0.99] font-semibold py-3.5 px-5 transition-all flex items-center justify-center gap-2 cursor-pointer text-sm sm:text-base"
-                >
-                  <span class="material-symbols-outlined text-[20px]">shopping_bag</span>
-                  <span class="hidden sm:inline">Comprar ahora</span>
-                </button>
+                  <!-- Botón Secundario "Comprar ahora" -->
+                  <button
+                    type="button"
+                    (click)="handleBuyNow()"
+                    class="rounded-full border border-[#007782] text-[#007782] dark:text-[#4db8c4] dark:border-[#4db8c4] hover:bg-[#007782]/10 active:scale-[0.99] font-semibold py-3.5 px-5 transition-all flex items-center justify-center gap-2 cursor-pointer text-sm sm:text-base"
+                  >
+                    <span class="material-symbols-outlined text-[20px]">shopping_bag</span>
+                    <span class="hidden sm:inline">Comprar ahora</span>
+                  </button>
+                }
 
                 <!-- Componente de Like (solo en Shop Details) -->
                 <app-product-like-button
