@@ -1,6 +1,7 @@
 const AppError = require('./utils/appError');
 const conversationsRepo = require('../repos/conversations.repo');
 const { emitToConversation, emitToUser } = require('../config/socket');
+const notificationsService = require('./notifications.service');
 
 const isValidObjectId = (value) =>
   typeof value === 'string' && /^[a-fA-F0-9]{24}$/.test(value);
@@ -196,6 +197,16 @@ const sendTextMessage = async (userId, conversationId, { content }) => {
   emitToConversation(conversationId, 'new_message', formatted);
   emitToUser(recipientId, 'new_message', formatted);
 
+  const senderName = formatted.sender?.username || 'Un usuario';
+  const productTitle = conv.product?.title || 'tu prenda';
+  await notificationsService.notifySafe({
+    userId: recipientId,
+    type: 'NEW_OFFER',
+    title: 'Nueva oferta recibida',
+    message: `${senderName} ha ofrecido ${validatedAmount.toFixed(2)} € por "${productTitle}".`,
+    link: `/messages/${conversationId}`,
+  });
+
   return formatted;
 };
 
@@ -232,6 +243,16 @@ const sendOffer = async (userId, conversationId, { offerAmount, content }) => {
 
   emitToConversation(conversationId, 'new_message', formatted);
   emitToUser(recipientId, 'new_message', formatted);
+
+  const senderName = formatted.sender?.username || 'Un usuario';
+  const productTitle = conv.product?.title || 'tu prenda';
+  await notificationsService.notifySafe({
+    userId: recipientId,
+    type: 'NEW_OFFER',
+    title: 'Nueva oferta recibida',
+    message: `${senderName} ha ofrecido ${validatedAmount.toFixed(2)} € por "${productTitle}".`,
+    link: `/messages/${conversationId}`,
+  });
 
   return formatted;
 };
@@ -290,6 +311,14 @@ const respondToOffer = async (
     emitToConversation(conversationId, 'offer_updated', payload);
     emitToUser(recipientId, 'offer_updated', payload);
 
+    await notificationsService.notifySafe({
+      userId: recipientId,
+      type: 'OFFER_UPDATED',
+      title: '¡Oferta aceptada!',
+      message: `Tu oferta de ${Number(offerMsg.offerAmount).toFixed(2)} € por "${conv.product?.title || 'la prenda'}" ha sido aceptada.`,
+      link: `/messages/${conversationId}`,
+    });
+
     return payload;
   }
 
@@ -303,6 +332,14 @@ const respondToOffer = async (
 
     emitToConversation(conversationId, 'offer_updated', payload);
     emitToUser(recipientId, 'offer_updated', payload);
+
+    await notificationsService.notifySafe({
+      userId: recipientId,
+      type: 'OFFER_UPDATED',
+      title: 'Oferta rechazada',
+      message: `Tu oferta por "${conv.product?.title || 'la prenda'}" ha sido rechazada.`,
+      link: `/messages/${conversationId}`,
+    });
 
     return payload;
   }
@@ -340,6 +377,14 @@ const respondToOffer = async (
     agreedPrice: conv.agreedPrice ?? null,
   });
   emitToUser(recipientId, 'new_message', formattedCounter);
+
+  await notificationsService.notifySafe({
+    userId: recipientId,
+    type: 'OFFER_UPDATED',
+    title: 'Nueva contraoferta',
+    message: `Has recibido una contraoferta de ${validatedCounter.toFixed(2)} € por "${conv.product?.title || 'la prenda'}".`,
+    link: `/messages/${conversationId}`,
+  });
 
   return {
     conversationId,

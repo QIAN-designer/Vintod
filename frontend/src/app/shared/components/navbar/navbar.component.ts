@@ -1,10 +1,11 @@
-import { Component, effect, inject, signal } from "@angular/core";
+import { Component, ElementRef, HostListener, effect, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { Router, RouterLink, RouterLinkActive } from "@angular/router";
 import Swal from "sweetalert2";
 import { AuthService } from "../../../core/auth/auth.service";
 import { AuthStore } from "../../../core/auth/auth.store";
 import { CartService } from "../../../core/services/cart.service";
+import { AppNotification, NotificationsStore } from "../../../core/store/notifications.store";
 import { ChatStore } from "../../../features/chat/store/chat.store";
 import { ThemeToggleComponent } from "../theme-toggle/theme-toggle.component";
 
@@ -131,23 +132,128 @@ import { ThemeToggleComponent } from "../theme-toggle/theme-toggle.component";
                         }
                     </a>
 
-                    <!-- Icono de Notificaciones -->
-                    <button
-                        type="button"
-                        (click)="onNotificationClick()"
-                        class="w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-stone-800 text-slate-600 dark:text-stone-300 hover:text-slate-900 dark:hover:text-stone-100 flex items-center justify-center transition-colors relative cursor-pointer"
-                        aria-label="Notificaciones"
-                    >
-                        <span class="material-symbols-outlined text-[20px]">notifications</span>
-                        <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#d97757]"></span>
-                    </button>
+                    <!-- Icono de Notificaciones en Tiempo Real -->
+                    @if (authStore.isAuthenticated()) {
+                        <div class="relative">
+                            <button
+                                type="button"
+                                (click)="toggleNotifications()"
+                                class="w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-stone-800 text-slate-600 dark:text-stone-300 hover:text-[#007782] dark:hover:text-[#4db8c4] flex items-center justify-center transition-colors relative cursor-pointer"
+                                [class.!text-[#007782]]="isNotificationsOpen()"
+                                [class.bg-[#007782]/10]="isNotificationsOpen()"
+                                aria-label="Notificaciones"
+                                title="Notificaciones"
+                            >
+                                <span class="material-symbols-outlined text-[20px]">notifications</span>
+                                @if (notificationsStore.unreadCount() > 0) {
+                                    <span
+                                        class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#d97757] text-white text-[10px] font-extrabold flex items-center justify-center shadow-2xs"
+                                    >
+                                        {{ notificationsStore.unreadCount() > 99 ? "99+" : notificationsStore.unreadCount() }}
+                                    </span>
+                                }
+                            </button>
+
+                            @if (isNotificationsOpen()) {
+                                <div
+                                    class="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white/95 dark:bg-stone-900/95 backdrop-blur-md rounded-2xl shadow-xl border border-slate-100 dark:border-stone-800 z-50 overflow-hidden"
+                                >
+                                    <div
+                                        class="px-4 py-3 border-b border-slate-100 dark:border-stone-800 flex items-center justify-between gap-2"
+                                    >
+                                        <div class="flex items-center gap-2">
+                                            <h3 class="text-sm font-bold text-slate-900 dark:text-stone-100">
+                                                Notificaciones
+                                            </h3>
+                                            @if (notificationsStore.unreadCount() > 0) {
+                                                <span
+                                                    class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#007782]/10 text-[#007782] dark:bg-[#007782]/25 dark:text-[#4db8c4]"
+                                                >
+                                                    {{ notificationsStore.unreadCount() }} nuevas
+                                                </span>
+                                            }
+                                        </div>
+                                        @if (notificationsStore.unreadCount() > 0) {
+                                            <button
+                                                type="button"
+                                                (click)="notificationsStore.markAllAsRead()"
+                                                class="text-[11px] font-semibold text-[#007782] dark:text-[#4db8c4] hover:underline cursor-pointer"
+                                            >
+                                                Marcar todas como leídas
+                                            </button>
+                                        }
+                                    </div>
+
+                                    <div class="max-h-96 overflow-y-auto divide-y divide-slate-100 dark:divide-stone-800">
+                                        @if (notificationsStore.notifications().length === 0) {
+                                            <div class="px-4 py-8 text-center">
+                                                <span
+                                                    class="material-symbols-outlined text-3xl text-slate-300 dark:text-stone-600 mb-1 block"
+                                                    >notifications_off</span
+                                                >
+                                                <p class="text-xs font-medium text-slate-500 dark:text-stone-400">
+                                                    No tienes notificaciones todavía.
+                                                </p>
+                                            </div>
+                                        } @else {
+                                            @for (notif of notificationsStore.notifications(); track notif.id) {
+                                                <button
+                                                    type="button"
+                                                    (click)="onNotificationItemClick(notif)"
+                                                    class="w-full text-left px-4 py-3 flex items-start gap-3 hover:bg-slate-50 dark:hover:bg-stone-800/70 transition-colors cursor-pointer"
+                                                    [class.bg-[#007782]/5]="!notif.isRead"
+                                                    [class.dark:bg-[#007782]/10]="!notif.isRead"
+                                                >
+                                                    <div
+                                                        class="w-8 h-8 rounded-full shrink-0 flex items-center justify-center mt-0.5"
+                                                        [class.bg-[#007782]/15]="notif.type === 'NEW_OFFER' || notif.type === 'OFFER_UPDATED'"
+                                                        [class.text-[#007782]]="notif.type === 'NEW_OFFER' || notif.type === 'OFFER_UPDATED'"
+                                                        [class.bg-emerald-100]="notif.type === 'ORDER_PAID'"
+                                                        [class.text-emerald-700]="notif.type === 'ORDER_PAID'"
+                                                        [class.bg-amber-100]="notif.type === 'NEW_REVIEW'"
+                                                        [class.text-amber-700]="notif.type === 'NEW_REVIEW'"
+                                                    >
+                                                        <span class="material-symbols-outlined text-[17px]">
+                                                            {{ getNotificationIcon(notif.type) }}
+                                                        </span>
+                                                    </div>
+                                                    <div class="flex-1 min-w-0">
+                                                        <div class="flex items-center justify-between gap-2">
+                                                            <p
+                                                                class="text-xs font-bold text-slate-900 dark:text-stone-100 truncate"
+                                                            >
+                                                                {{ notif.title }}
+                                                            </p>
+                                                            @if (!notif.isRead) {
+                                                                <span
+                                                                    class="w-2 h-2 rounded-full bg-[#007782] shrink-0"
+                                                                ></span>
+                                                            }
+                                                        </div>
+                                                        <p
+                                                            class="text-xs text-slate-600 dark:text-stone-400 mt-0.5 line-clamp-2"
+                                                        >
+                                                            {{ notif.message }}
+                                                        </p>
+                                                        <p class="text-[10px] text-slate-400 dark:text-stone-500 mt-1">
+                                                            {{ formatNotificationDate(notif.createdAt) }}
+                                                        </p>
+                                                    </div>
+                                                </button>
+                                            }
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
 
                     <!-- Menú de Usuario / Auth reactivo a AuthStore -->
                     @if (authStore.isAuthenticated()) {
                         <div class="relative">
                             <button
                                 type="button"
-                                (click)="isMenuOpen.set(!isMenuOpen())"
+                                (click)="toggleUserMenu()"
                                 class="flex items-center gap-2 p-1 rounded-full hover:bg-slate-100 dark:hover:bg-stone-800 transition-colors cursor-pointer"
                             >
                                 <img
@@ -257,11 +363,14 @@ export class NavbarComponent {
     authStore = inject(AuthStore);
     cartService = inject(CartService);
     chatStore = inject(ChatStore);
+    notificationsStore = inject(NotificationsStore);
     private authService = inject(AuthService);
     private router = inject(Router);
+    private elementRef = inject(ElementRef);
 
     searchTerm = "";
     isMenuOpen = signal<boolean>(false);
+    isNotificationsOpen = signal<boolean>(false);
 
     constructor() {
         effect(() => {
@@ -269,9 +378,13 @@ export class NavbarComponent {
                 this.cartService.loadCart().subscribe({ error: () => {} });
                 this.chatStore.initRealtime();
                 this.chatStore.loadConversations().subscribe({ error: () => {} });
+                this.notificationsStore.initRealtime();
+                this.notificationsStore.loadNotifications().subscribe({ error: () => {} });
             } else {
                 this.cartService.resetLocalCart();
                 this.chatStore.reset();
+                this.notificationsStore.reset();
+                this.isNotificationsOpen.set(false);
             }
         });
     }
@@ -285,13 +398,55 @@ export class NavbarComponent {
         }
     }
 
-    onNotificationClick(): void {
-        Swal.fire({
-            icon: "info",
-            title: "Notificaciones",
-            text: "No tienes notificaciones pendientes en este momento.",
-            confirmButtonColor: "#007782",
-        });
+    @HostListener("document:click", ["$event"])
+    onDocumentClick(event: MouseEvent): void {
+        if (!this.elementRef.nativeElement.contains(event.target)) {
+            this.isMenuOpen.set(false);
+            this.isNotificationsOpen.set(false);
+        }
+    }
+
+    toggleNotifications(): void {
+        this.isMenuOpen.set(false);
+        this.isNotificationsOpen.update((v) => !v);
+    }
+
+    toggleUserMenu(): void {
+        this.isNotificationsOpen.set(false);
+        this.isMenuOpen.update((v) => !v);
+    }
+
+    onNotificationItemClick(notif: AppNotification): void {
+        this.notificationsStore.markAsRead(notif.id);
+        this.isNotificationsOpen.set(false);
+        if (notif.link) {
+            this.router.navigateByUrl(notif.link);
+        }
+    }
+
+    getNotificationIcon(type: string): string {
+        switch (type) {
+            case "NEW_OFFER":
+            case "OFFER_UPDATED":
+                return "local_offer";
+            case "ORDER_PAID":
+                return "payments";
+            case "NEW_REVIEW":
+                return "star";
+            default:
+                return "notifications";
+        }
+    }
+
+    formatNotificationDate(isoDate: string): string {
+        const diffMs = Date.now() - new Date(isoDate).getTime();
+        const mins = Math.floor(diffMs / 60000);
+        if (mins < 1) return "Ahora mismo";
+        if (mins < 60) return `Hace ${mins} min`;
+        const hours = Math.floor(mins / 60);
+        if (hours < 24) return `Hace ${hours} h`;
+        const days = Math.floor(hours / 24);
+        return `Hace ${days} d`;
     }
 
     handleLogout(): void {

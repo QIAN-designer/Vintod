@@ -77,14 +77,21 @@ const initSocket = (httpServer) => {
       if (!token) {
         return next(new Error('Authentication required'));
       }
-      const isRevoked = await backlistRepo.isTokenInBacklist(token);
-      if (isRevoked) {
-        return next(new Error('Token revoked'));
-      }
       const decoded = verifyAccessToken(token);
       const userId = decoded.id || decoded.userId || decoded.sub;
       if (!userId) {
         return next(new Error('Invalid token payload'));
+      }
+      const isRevoked = await backlistRepo.isTokenInBacklist(token);
+      if (isRevoked) {
+        return next(new Error('Token revoked'));
+      }
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, isActive: true, deletedAt: true },
+      });
+      if (!user || !user.isActive || user.deletedAt) {
+        return next(new Error('User inactive or deleted'));
       }
       socket.userId = userId;
       return next();

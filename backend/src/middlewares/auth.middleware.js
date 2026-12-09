@@ -44,12 +44,6 @@ const authenticateJWT = async (req, res, next) => {
       return next(new AppError('No autorizado: Token de acceso no proporcionado (cookie o header requerido)', 401));
     }
 
-    // Comprobar si el token ha sido revocado en la tabla backlist
-    const isRevoked = await backlistRepo.isTokenInBacklist(token);
-    if (isRevoked) {
-      return next(new AppError('Token revocado. Por favor, inicia sesión nuevamente.', 401));
-    }
-
     let decoded;
     try {
       decoded = verifyAccessToken(token);
@@ -58,6 +52,12 @@ const authenticateJWT = async (req, res, next) => {
         return next(new AppError('Token de acceso expirado. Por favor renueva tu sesión.', 401));
       }
       return next(new AppError('Token de acceso inválido.', 401));
+    }
+
+    // Comprobar si el token ha sido revocado en la tabla backlist (solo tras validar firma y vigencia)
+    const isRevoked = await backlistRepo.isTokenInBacklist(token);
+    if (isRevoked) {
+      return next(new AppError('Token revocado. Por favor, inicia sesión nuevamente.', 401));
     }
 
     const userId = decoded.userId || decoded.id;

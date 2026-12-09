@@ -1,5 +1,6 @@
 const AppError = require('./utils/appError');
 const reviewsRepo = require('../repos/reviews.repo');
+const notificationsService = require('./notifications.service');
 
 const formatReview = (review) => ({
   id: review.id,
@@ -92,9 +93,18 @@ const createReview = async (authorId, targetUserId, { rating, comment }) => {
   }
 
   const stats = await reviewsRepo.syncProfileRatingStats(targetUserId);
+  const formattedReview = formatReview(created);
+
+  await notificationsService.notifySafe({
+    userId: targetUserId,
+    type: 'NEW_REVIEW',
+    title: 'Nueva valoración recibida',
+    message: `${formattedReview.author.username} te ha valorado con ${formattedReview.rating} ★.`,
+    link: '/profile?tab=reviews',
+  });
 
   return {
-    review: formatReview(created),
+    review: formattedReview,
     ...stats,
   };
 };

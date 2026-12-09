@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const profilesCtrl = require('../ctrls/profiles.ctrl');
+const profilesService = require('../services/profiles.service');
 const validate = require('../middlewares/validate.middleware');
 const {
   userIdParamSchema,
@@ -14,7 +15,7 @@ const { authorizeProfileModification } = require('../middlewares/abac.middleware
 // Endpoint público para vendedores destacados (Top Sellers)
 router.get('/top-sellers', async (req, res, next) => {
   try {
-    const profiles = await profilesCtrl.getProfilesInternal ? await profilesCtrl.getProfilesInternal({ limit: 10 }) : [];
+    const profiles = await profilesService.getAllProfiles({ limit: 10 });
     res.status(200).json({
       success: true,
       data: profiles,

@@ -57,6 +57,7 @@ model User {
   buyerConversations  Conversation[]   @relation("BuyerConversations")
   sellerConversations Conversation[]   @relation("SellerConversations")
   sentMessages        Message[]        @relation("SentMessages")
+  notifications       Notification[]
 
   @@index([deletedAt, isActive])
   @@index([roleId])
@@ -505,4 +506,23 @@ model Payment {
   @@index([userId, createdAt(sort: Desc)])
   @@index([status])
   @@map("payments")
+}
+
+// -------------------------------------------------------------
+// 21. NOTIFICACIONES EN TIEMPO REAL
+// -------------------------------------------------------------
+model Notification {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  type      String   // "NEW_OFFER" | "OFFER_UPDATED" | "ORDER_PAID" | "NEW_REVIEW"
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt(sort: Desc)])
+  @@map("notifications")
 }

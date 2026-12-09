@@ -19,6 +19,10 @@ const errorHandler = (err, req, res, next) => {
     message = 'El registro solicitado no existe o ya ha sido eliminado.';
   }
 
+  if (statusCode === 500 && process.env.NODE_ENV === 'production') {
+    message = 'Error interno del servidor';
+  }
+
   res.status(statusCode).json({
     success: false,
     error: {

@@ -18,15 +18,22 @@ const { authorizeProductModification } = require('../middlewares/abac.middleware
 // Catálogo general activo (con validación de query: search, location, category, host, limit, offset, etc.)
 router.get('/', validate({ query: productQuerySchema }), productsCtrl.getProducts);
 
-// Backoffice / Papelera de productos eliminados
-router.get('/deleted', validate({ query: productQuerySchema }), productsCtrl.getDeletedProducts);
+// Backoffice / Papelera de productos eliminados (solo ADMIN)
+router.get(
+  '/deleted',
+  authenticateJWT,
+  authorizeRoles('ADMIN'),
+  validate({ query: productQuerySchema }),
+  productsCtrl.getDeletedProducts
+);
 
 // Búsqueda por slug
 router.get('/slug/:slug', validate({ params: slugParamSchema }), productsCtrl.getProductBySlug);
 
-// 2. Creación de productos (USER o ADMIN si viene autenticado, o anónimo con vendedor por defecto)
+// 2. Creación de productos (requiere usuario autenticado)
 router.post(
   '/',
+  authenticateJWT,
   validate({ body: createProductSchema }),
   productsCtrl.createProduct
 );
@@ -34,42 +41,54 @@ router.post(
 // 3. Rutas con parámetro dinámico :id
 router.get('/:id', validate({ params: idParamSchema }), productsCtrl.getProductById);
 
-// Restaurar producto desde la papelera
+// Restaurar producto desde la papelera (solo ADMIN)
 router.post(
   '/:id/restore',
+  authenticateJWT,
+  authorizeRoles('ADMIN'),
   validate({ params: idParamSchema }),
   productsCtrl.restoreProduct
 );
 
-// Edición de productos
+// Edición de productos (propietario o ADMIN via ABAC)
 router.put(
   '/:id',
+  authenticateJWT,
+  authorizeProductModification,
   validate({ params: idParamSchema, body: updateProductSchema }),
   productsCtrl.updateProduct
 );
 
 router.patch(
   '/:id',
+  authenticateJWT,
+  authorizeProductModification,
   validate({ params: idParamSchema, body: updateProductSchema }),
   productsCtrl.patchProduct
 );
 
-// Activar / Desactivar producto
+// Activar / Desactivar producto (propietario o ADMIN via ABAC)
 router.patch(
   '/:id/activate',
+  authenticateJWT,
+  authorizeProductModification,
   validate({ params: idParamSchema }),
   productsCtrl.activateProduct
 );
 
 router.patch(
   '/:id/deactivate',
+  authenticateJWT,
+  authorizeProductModification,
   validate({ params: idParamSchema }),
   productsCtrl.deactivateProduct
 );
 
-// Eliminación (Soft Delete)
+// Eliminación (Soft Delete - propietario o ADMIN via ABAC)
 router.delete(
   '/:id',
+  authenticateJWT,
+  authorizeProductModification,
   validate({ params: idParamSchema }),
   productsCtrl.softDeleteProduct
 );

@@ -181,6 +181,36 @@ const getOrderByIdForBuyer = async (orderId, userId) => {
 
 const markOrderAsPaid = async (orderId, options = {}) => {
     const result = await ordersRepo.markOrderAsPaidTx(orderId, options);
+
+    if (!result.alreadyPaid && result.order?.items?.length) {
+        const notificationsService = require("./notifications.service");
+        const itemsBySeller = new Map();
+
+        for (const item of result.order.items) {
+            const product = item.variant?.product;
+            const sellerId = product?.sellerId;
+            if (!sellerId) continue;
+            if (!itemsBySeller.has(sellerId)) {
+                itemsBySeller.set(sellerId, []);
+            }
+            itemsBySeller.get(sellerId).push(product.title || "tu prenda");
+        }
+
+        for (const [sellerId, titles] of itemsBySeller.entries()) {
+            const summary =
+                titles.length === 1
+                    ? `"${titles[0]}"`
+                    : `"${titles[0]}" y ${titles.length - 1} prenda(s) más`;
+            await notificationsService.notifySafe({
+                userId: sellerId,
+                type: "ORDER_PAID",
+                title: "¡Has realizado una venta!",
+                message: `Se ha confirmado el pago de ${summary}.`,
+                link: "/profile?tab=listings",
+            });
+        }
+    }
+
     return {
         alreadyPaid: result.alreadyPaid,
         order: formatOrder(result.order),
