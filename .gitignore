@@ -28,6 +28,8 @@ node_modules/
 *.key
 *.cert
 *.crt
+frontend/src/environments/environment.ts
+frontend/src/environments/environment.prod.ts
 
 # ------------------------------------------------------------------------------
 # 3. Compilaciones y Distribución (Build / Dist / Outputs)

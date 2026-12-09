@@ -68,7 +68,7 @@ const createPaymentIntent = async ({
       {
         amount: amountInCents,
         currency,
-        payment_method_types: ['card'],
+        automatic_payment_methods: { enabled: true },
         metadata,
       },
       { idempotencyKey }
