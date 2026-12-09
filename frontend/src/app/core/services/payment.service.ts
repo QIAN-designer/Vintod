@@ -48,6 +48,7 @@ export interface OrderDetail {
   status: 'PENDING' | 'PAID' | 'CONFIRMED' | 'CANCELLED' | string;
   createdAt: string;
   updatedAt?: string;
+  expiresAt?: string | null;
   items: OrderItemDetail[];
   payment: PaymentSummary | null;
 }
@@ -100,5 +101,29 @@ export class PaymentService {
         { withCredentials: true }
       )
       .pipe(map((res) => res.data));
+  }
+
+  cancelOrder(orderId: string): Observable<{ cancelled: boolean; order: OrderDetail }> {
+    return this.http
+      .post<{ success: boolean; data: { cancelled: boolean; order: OrderDetail } }>(
+        `${this.ordersUrl}/${orderId}/cancel`,
+        {},
+        { withCredentials: true }
+      )
+      .pipe(map((res) => res.data));
+  }
+
+  /**
+   * Cancela un pedido PENDING al cerrar/recargar la pestaña sin perder la petición.
+   */
+  cancelOrderKeepalive(orderId: string): void {
+    if (!orderId || typeof fetch === 'undefined') return;
+    fetch(`${this.ordersUrl}/${orderId}/cancel`, {
+      method: 'POST',
+      credentials: 'include',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    }).catch(() => {});
   }
 }

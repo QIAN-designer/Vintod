@@ -372,11 +372,150 @@ const findAllBookings = async () => {
   });
 };
 
+const findExpiredPendingOrders = async (cutoffDate) => {
+  return await prisma.order.findMany({
+    where: {
+      status: 'PENDING',
+      createdAt: { lt: cutoffDate },
+    },
+    select: { id: true },
+  });
+};
+
+/**
+ * Cancela atómicamente un pedido PENDING (por expiración de 15 min o cancelación del usuario):
+ * - Order -> 'CANCELLED' (bloqueo condicional status: 'PENDING')
+ * - Bookings -> 'CANCELLED'
+ * - Payment -> 'CANCELLED' (si existe y sigue PENDING)
+ * - Products -> 'available' (condicional desde 'reserved')
+ */
+const cancelPendingOrderTx = async (orderId) => {
+  return await runTransactionWithRetry(async (tx) => {
+    const orderUpdate = await tx.order.updateMany({
+      where: { id: orderId, status: 'PENDING' },
+      data: { status: 'CANCELLED' },
+    });
+
+    if (orderUpdate.count === 0) {
+      const existing = await tx.order.findUnique({
+        where: { id: orderId },
+        include: orderDetailsInclude,
+      });
+      return {
+        cancelled: false,
+        order: existing,
+        stripePaymentIntentId: existing?.payment?.stripePaymentIntentId || null,
+      };
+    }
+
+    const order = await tx.order.findUnique({
+      where: { id: orderId },
+      include: orderDetailsInclude,
+    });
+
+    const productIds = [
+      ...new Set(
+        (order?.items || [])
+          .map((item) => item.variant?.productId)
+          .filter(Boolean)
+      ),
+    ];
+
+    if (productIds.length > 0) {
+      await tx.product.updateMany({
+        where: {
+          id: { in: productIds },
+          status: 'reserved',
+        },
+        data: { status: 'available' },
+      });
+    }
+
+    await tx.booking.updateMany({
+      where: { orderId, status: 'PENDING' },
+      data: { status: 'CANCELLED' },
+    });
+
+    await tx.payment.updateMany({
+      where: { orderId, status: 'PENDING' },
+      data: { status: 'CANCELLED' },
+    });
+
+    // Restaurar los artículos al carrito del usuario (conservando el precio acordado/original)
+    if (order?.userId && Array.isArray(order.items) && order.items.length > 0) {
+      const userCart = await tx.cart.upsert({
+        where: { id_user: order.userId },
+        create: { id_user: order.userId, total_price: 0, total_items: 0 },
+        update: {},
+      });
+
+      for (const item of order.items) {
+        const existingCartItem = await tx.cartItem.findUnique({
+          where: {
+            id_cart_id_variant: {
+              id_cart: userCart.id,
+              id_variant: item.variantId,
+            },
+          },
+        });
+
+        if (existingCartItem) {
+          await tx.cartItem.update({
+            where: { id: existingCartItem.id },
+            data: {
+              quantity: Math.max(existingCartItem.quantity, item.quantity),
+              price: item.price,
+            },
+          });
+        } else {
+          await tx.cartItem.create({
+            data: {
+              id_cart: userCart.id,
+              id_variant: item.variantId,
+              quantity: item.quantity,
+              price: item.price,
+            },
+          });
+        }
+      }
+
+      const allCartItems = await tx.cartItem.findMany({
+        where: { id_cart: userCart.id },
+      });
+      const restoredItems = allCartItems.reduce((sum, ci) => sum + ci.quantity, 0);
+      const restoredPrice = Number(
+        allCartItems.reduce((sum, ci) => sum + ci.quantity * ci.price, 0).toFixed(2)
+      );
+
+      await tx.cart.update({
+        where: { id: userCart.id },
+        data: {
+          total_items: restoredItems,
+          total_price: restoredPrice,
+        },
+      });
+    }
+
+    const updatedOrder = await tx.order.findUnique({
+      where: { id: orderId },
+      include: orderDetailsInclude,
+    });
+
+    return {
+      cancelled: true,
+      order: updatedOrder,
+      stripePaymentIntentId: updatedOrder?.payment?.stripePaymentIntentId || null,
+    };
+  });
+};
+
 module.exports = {
   createOrderAndBookingsFromCart,
   findOrderByIdWithDetails,
   hasOtherPaidOrderForProduct,
   markOrderAsPaidTx,
+  findExpiredPendingOrders,
+  cancelPendingOrderTx,
   findBookingsByUserId,
   findAllBookings,
 };

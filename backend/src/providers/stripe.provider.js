@@ -87,6 +87,20 @@ const retrievePaymentIntent = async (paymentIntentId) => {
   }
 };
 
+const cancelPaymentIntent = async (paymentIntentId) => {
+  if (!paymentIntentId) return null;
+  try {
+    const stripe = getStripeClient();
+    return await stripe.paymentIntents.cancel(paymentIntentId);
+  } catch (error) {
+    // Si ya está cancelado o completado en Stripe, no bloquear la liberación local
+    if (error?.code === 'payment_intent_unexpected_state') {
+      return null;
+    }
+    return null;
+  }
+};
+
 const constructWebhookEvent = (rawBody, signature) => {
   try {
     const stripe = getStripeClient();
@@ -106,5 +120,6 @@ const constructWebhookEvent = (rawBody, signature) => {
 module.exports = {
   createPaymentIntent,
   retrievePaymentIntent,
+  cancelPaymentIntent,
   constructWebhookEvent,
 };

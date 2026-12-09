@@ -1,6 +1,7 @@
 import {
   Component,
   ElementRef,
+  HostListener,
   OnDestroy,
   OnInit,
   ViewChild,
@@ -25,6 +26,7 @@ import {
   PaymentService,
 } from '../../core/services/payment.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { CartService } from '../../core/services/cart.service';
 
 @Component({
   selector: 'app-checkout-payment',
@@ -47,6 +49,12 @@ import { ThemeService } from '../../core/services/theme.service';
             @if (order(); as ord) {
               <p class="text-sm text-slate-600 dark:text-stone-400 mt-1">
                 Pedido <span class="font-mono font-bold">#{{ ord.id.slice(-6).toUpperCase() }}</span> · {{ ord.total_items }} {{ ord.total_items === 1 ? 'prenda reservada' : 'prendas reservadas' }}
+                @if (remainingLabel()) {
+                  <span class="ml-2 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                    <span class="material-symbols-outlined text-[14px]">timer</span>
+                    <span>Reserva: {{ remainingLabel() }}</span>
+                  </span>
+                }
               </p>
             }
           </div>
@@ -223,6 +231,15 @@ import { ThemeService } from '../../core/services/theme.service';
                     <span class="text-xl tabular-nums">{{ ord.total_price | currency:'EUR':'symbol':'1.2-2' }}</span>
                   </div>
                 </div>
+
+                <button
+                  type="button"
+                  (click)="handleCancelOrder()"
+                  [disabled]="isProcessing() || isCancelling()"
+                  class="w-full py-2.5 px-4 rounded-full border border-rose-200 dark:border-rose-900/60 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-bold text-rose-600 dark:text-rose-400 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {{ isCancelling() ? 'Cancelando reserva...' : 'Cancelar compra y liberar prendas' }}
+                </button>
               </aside>
 
             </div>
@@ -236,6 +253,7 @@ export class CheckoutPaymentComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly paymentService = inject(PaymentService);
+  private readonly cartService = inject(CartService);
   private readonly authStore = inject(AuthStore);
   private readonly themeService = inject(ThemeService);
 
@@ -254,13 +272,18 @@ export class CheckoutPaymentComponent implements OnInit, OnDestroy {
   isCardReady = signal<boolean>(false);
   isCardComplete = signal<boolean>(false);
   isProcessing = signal<boolean>(false);
+  isCancelling = signal<boolean>(false);
   paymentError = signal<string | null>(null);
   needsBackendConfirmOnly = signal<boolean>(false);
+  remainingLabel = signal<string>('');
 
   private stripe: Stripe | null = null;
   private elements: StripeElements | null = null;
   private cardElement: StripeCardElement | null = null;
   private orderId = '';
+  private countdownTimer?: ReturnType<typeof setInterval>;
+  private paymentFinished = false;
+  private cancelTriggered = false;
 
   constructor() {
     effect(() => {
@@ -282,8 +305,101 @@ export class CheckoutPaymentComponent implements OnInit, OnDestroy {
     this.loadOrderAndIntent();
   }
 
+  @HostListener('window:beforeunload')
+  onBeforeUnload(): void {
+    this.releaseIfUnpaid();
+  }
+
   ngOnDestroy(): void {
+    this.stopCountdown();
+    this.releaseIfUnpaid();
     this.destroyCardElement();
+  }
+
+  private releaseIfUnpaid(): void {
+    const ord = this.order();
+    if (
+      !this.orderId ||
+      this.paymentFinished ||
+      this.cancelTriggered ||
+      this.isProcessing() ||
+      this.needsBackendConfirmOnly() ||
+      !ord ||
+      ord.status !== 'PENDING'
+    ) {
+      return;
+    }
+    this.cancelTriggered = true;
+    this.paymentService.cancelOrderKeepalive(this.orderId);
+  }
+
+  private startCountdown(order: OrderDetail): void {
+    this.stopCountdown();
+    const expiresAtMs = order.expiresAt
+      ? new Date(order.expiresAt).getTime()
+      : new Date(order.createdAt).getTime() + 15 * 60 * 1000;
+
+    const tick = () => {
+      const diffMs = expiresAtMs - Date.now();
+      if (diffMs <= 0) {
+        this.remainingLabel.set('00:00');
+        this.stopCountdown();
+        this.handleReservationExpired();
+        return;
+      }
+      const totalSec = Math.ceil(diffMs / 1000);
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      this.remainingLabel.set(
+        `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+      );
+    };
+
+    tick();
+    this.countdownTimer = setInterval(tick, 1000);
+  }
+
+  private stopCountdown(): void {
+    if (this.countdownTimer) {
+      clearInterval(this.countdownTimer);
+      this.countdownTimer = undefined;
+    }
+  }
+
+  private handleReservationExpired(): void {
+    if (this.paymentFinished || this.cancelTriggered) return;
+    this.cancelTriggered = true;
+    this.paymentService.cancelOrder(this.orderId).subscribe({
+      next: () => {},
+      error: () => {},
+    });
+    Swal.fire({
+      icon: 'warning',
+      title: 'Reserva expirada',
+      text: 'Han pasado los 15 minutos de reserva. Las prendas han vuelto a estar disponibles en el catálogo.',
+      confirmButtonColor: '#007782',
+    }).then(() => {
+      this.router.navigate(['/products']);
+    });
+  }
+
+  handleCancelOrder(): void {
+    if (!this.orderId || this.isProcessing() || this.isCancelling()) return;
+    this.isCancelling.set(true);
+    this.cancelTriggered = true;
+    this.stopCountdown();
+
+    this.paymentService.cancelOrder(this.orderId).subscribe({
+      next: () => {
+        this.isCancelling.set(false);
+        this.cartService.loadCart().subscribe({ error: () => {} });
+        this.router.navigate(['/cart']);
+      },
+      error: () => {
+        this.isCancelling.set(false);
+        this.router.navigate(['/products']);
+      },
+    });
   }
 
   isPayButtonDisabled(): boolean {
@@ -301,6 +417,7 @@ export class CheckoutPaymentComponent implements OnInit, OnDestroy {
         this.order.set(order);
 
         if (order.status === 'PAID') {
+          this.paymentFinished = true;
           this.isLoadingPage.set(false);
           Swal.fire({
             icon: 'info',
@@ -318,6 +435,8 @@ export class CheckoutPaymentComponent implements OnInit, OnDestroy {
           this.paymentError.set(`El pedido se encuentra en estado ${order.status} y no puede pagarse.`);
           return;
         }
+
+        this.startCountdown(order);
 
         this.paymentService.createOrReusePaymentIntent(order.id).subscribe({
           next: async (intentRes) => {
@@ -503,6 +622,8 @@ export class CheckoutPaymentComponent implements OnInit, OnDestroy {
     this.isProcessing.set(true);
     this.paymentService.confirmPayment(ord.id).subscribe({
       next: () => {
+        this.paymentFinished = true;
+        this.stopCountdown();
         this.isProcessing.set(false);
         Swal.fire({
           icon: 'success',

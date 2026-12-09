@@ -1,6 +1,9 @@
 const AppError = require("./utils/appError");
 const cartRepo = require("../repos/cart.repo");
 const ordersRepo = require("../repos/orders.repo");
+const stripeProvider = require("../providers/stripe.provider");
+
+const RESERVATION_TTL_MS = 15 * 60 * 1000; // 15 minutos de reserva para completar el pago
 
 const isValidObjectId = value => typeof value === "string" && /^[a-fA-F0-9]{24}$/.test(value);
 
@@ -65,6 +68,9 @@ const formatOrder = order => {
                   paidAt: order.payment.paidAt,
               }
             : null,
+        expiresAt: order.createdAt
+            ? new Date(new Date(order.createdAt).getTime() + RESERVATION_TTL_MS).toISOString()
+            : null,
     };
 };
 
@@ -115,6 +121,9 @@ const formatBooking = b => {
  * bajo bloqueo pesimista reservando las prendas atómicamente.
  */
 const createOrderFromCart = async userId => {
+    // Liberar reservas expiradas (>15 min) antes de validar disponibilidad
+    await releaseExpiredReservations();
+
     return await cartRepo.withCartLock(userId, async cart => {
         const freshCart = await cartRepo.findCartById(cart.id);
         if (!freshCart || !freshCart.items || freshCart.items.length === 0) {
@@ -179,6 +188,57 @@ const markOrderAsPaid = async (orderId, options = {}) => {
     };
 };
 
+const cancelOrderForBuyer = async (orderId, userId) => {
+    if (!isValidObjectId(orderId)) {
+        throw new AppError("ID de pedido inválido.", 400);
+    }
+
+    const order = await ordersRepo.findOrderByIdWithDetails(orderId);
+    if (!order) {
+        throw new AppError("Pedido no encontrado.", 404);
+    }
+
+    if (order.userId !== userId) {
+        throw new AppError("No tienes permiso para cancelar este pedido.", 403);
+    }
+
+    if (order.status === "PAID") {
+        throw new AppError("No se puede cancelar un pedido que ya ha sido pagado.", 409);
+    }
+
+    const result = await ordersRepo.cancelPendingOrderTx(orderId);
+    if (result.cancelled && result.stripePaymentIntentId) {
+        await stripeProvider.cancelPaymentIntent(result.stripePaymentIntentId);
+    }
+
+    return {
+        cancelled: result.cancelled,
+        order: formatOrder(result.order),
+    };
+};
+
+const releaseExpiredReservations = async () => {
+    const cutoff = new Date(Date.now() - RESERVATION_TTL_MS);
+    const expired = await ordersRepo.findExpiredPendingOrders(cutoff);
+    let releasedCount = 0;
+
+    for (const { id } of expired) {
+        try {
+            const result = await ordersRepo.cancelPendingOrderTx(id);
+            if (result.cancelled) {
+                releasedCount += 1;
+                if (result.stripePaymentIntentId) {
+                    await stripeProvider.cancelPaymentIntent(result.stripePaymentIntentId);
+                }
+            }
+        } catch (err) {
+            console.error(`[Orders] Error liberando reserva expirada ${id}:`, err.message);
+        }
+    }
+
+    return releasedCount;
+};
+
 const getMyBookings = async userId => {
     const bookings = await ordersRepo.findBookingsByUserId(userId);
     return bookings.map(formatBooking);
@@ -190,10 +250,13 @@ const getAllBookings = async () => {
 };
 
 module.exports = {
+    RESERVATION_TTL_MS,
     createOrderFromCart,
     checkout,
     getOrderByIdForBuyer,
     markOrderAsPaid,
+    cancelOrderForBuyer,
+    releaseExpiredReservations,
     formatOrder,
     getMyBookings,
     getAllBookings,

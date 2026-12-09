@@ -35,4 +35,7 @@ router.post(
 // Detalle de un pedido perteneciente al comprador autenticado
 router.get('/:orderId', authenticateJWT, authorizeRoles('USER'), ordersCtrl.getOrderById);
 
+// Cancelar un pedido PENDING antes de pagar y devolver sus prendas a available
+router.post('/:orderId/cancel', authenticateJWT, authorizeRoles('USER'), ordersCtrl.cancelOrder);
+
 module.exports = router;

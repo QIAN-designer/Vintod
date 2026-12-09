@@ -52,6 +52,19 @@ const createOrReusePaymentIntent = async (orderId, userId) => {
     );
   }
 
+  // Verificar si ha expirado el plazo de 15 minutos de reserva
+  const ageMs = Date.now() - new Date(order.createdAt).getTime();
+  if (ageMs > ordersService.RESERVATION_TTL_MS) {
+    const cancelled = await ordersRepo.cancelPendingOrderTx(order.id);
+    if (cancelled.cancelled && cancelled.stripePaymentIntentId) {
+      await stripeProvider.cancelPaymentIntent(cancelled.stripePaymentIntentId);
+    }
+    throw new AppError(
+      'El plazo de 15 minutos para pagar esta reserva ha expirado. Las prendas han vuelto a estar disponibles.',
+      409
+    );
+  }
+
   // Validar que todas las prendas siguen reservadas para este pedido y no vendidas a otro usuario
   const checkedProducts = new Set();
   for (const item of order.items) {

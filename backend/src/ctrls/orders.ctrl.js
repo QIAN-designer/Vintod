@@ -38,6 +38,21 @@ const getOrderById = async (req, res, next) => {
   }
 };
 
+const cancelOrder = async (req, res, next) => {
+  try {
+    const result = await ordersService.cancelOrderForBuyer(req.params.orderId, req.user.id);
+    res.status(200).json({
+      success: true,
+      message: result.cancelled
+        ? 'Pedido cancelado y prendas liberadas de nuevo al catálogo.'
+        : 'El pedido ya había sido cancelado anteriormente.',
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 const getMyBookings = async (req, res, next) => {
   try {
     const bookings = await ordersService.getMyBookings(req.user.id);
@@ -68,6 +83,7 @@ module.exports = {
   createOrderFromCart,
   checkout,
   getOrderById,
+  cancelOrder,
   getMyBookings,
   getAllBookings,
 };
