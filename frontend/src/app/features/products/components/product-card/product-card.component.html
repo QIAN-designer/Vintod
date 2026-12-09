@@ -11,6 +11,7 @@
             [alt]="product.title"
             (error)="onImageError()"
             class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out"
+            [class.opacity-75]="normalizedStatus === 'sold'"
         />
 
         <!-- Gradiente sutil inferior para contraste -->
@@ -33,6 +34,15 @@
                 Talla {{ product.size }}
             </span>
         }
+
+        <!-- Etiqueta de Estado de Disponibilidad (Disponible / Reservado / Vendido) -->
+        <span
+            class="absolute bottom-3 right-3 inline-flex items-center gap-1.5 backdrop-blur-md text-[10px] sm:text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-sm border"
+            [ngClass]="statusBadgeClasses"
+        >
+            <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+            <span>{{ statusLabel }}</span>
+        </span>
     </div>
 
     <!-- Cuerpo de la Tarjeta -->
