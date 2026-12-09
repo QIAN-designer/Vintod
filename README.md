@@ -53,15 +53,16 @@ flowchart TD
 VIntod/
 ├── backend/                             # API REST (Node.js + Express + Prisma ORM + MongoDB)
 │   ├── prisma/
-│   │   └── schema.prisma                # 14 modelos con relaciones e índices únicos
+│   │   └── schema.prisma                # 20 modelos con relaciones e índices únicos (incl. Orders, Bookings, Payments, Conversations, Messages)
 │   ├── src/
-│   │   ├── config/                      # Conexión PrismaClient
-│   │   ├── ctrls/                       # auth, users, profiles, products, categories, brands, likes, reviews, cart
-│   │   ├── services/                    # Lógica de negocio (bloqueo pesimista, rotación JWT, medias, validaciones)
-│   │   ├── repos/                       # Acceso a datos con Prisma
+│   │   ├── config/                      # Conexión PrismaClient y servidor Socket.io autenticado
+│   │   ├── providers/                   # Adaptador StripeProvider (PaymentIntents)
+│   │   ├── ctrls/                       # auth, users, profiles, products, categories, brands, likes, reviews, cart, orders, payments, conversations
+│   │   ├── services/                    # Lógica de negocio (bloqueo pesimista, reservas 15 min, Stripe, chat/ofertas, rotación JWT)
+│   │   ├── repos/                       # Acceso a datos con Prisma y transacciones atómicas
 │   │   ├── routes/                      # Endpoints REST bajo /api/*
 │   │   ├── schemas/                     # Esquemas de validación Zod
-│   │   ├── middlewares/                 # auth (JWT + optionalJWT), rbac, abac, idempotency, validate, errorHandler
+│   │   ├── middlewares/                 # auth (JWT + optionalJWT), rbac, abac, idempotency, validate, rateLimit, errorHandler
 │   │   └── utils/                       # JWT (jti UUID) y Argon2
 │   ├── seed.js                          # Seed inicial de usuarios, marcas y productos
 │   ├── seedCategories.js                # Seed idempotente de las 239 categorías y subcategorías (3 niveles)
@@ -81,23 +82,26 @@ VIntod/
 │       │   ├── auth/                    # AuthStore (en memoria), AuthService, authInterceptor, guards
 │       │   ├── interceptors/            # errorInterceptor, loadingInterceptor
 │       │   ├── models/                  # Interfaces TypeScript
-│       │   ├── services/                # ProductService, ProfileService, LikeService, ReviewService, CartService, AiService, ThemeService
+│       │   ├── services/                # ProductService, ProfileService, LikeService, ReviewService, CartService, BookingService, PaymentService, SocketService, LocationGeoService, AiService, ThemeService
 │       │   └── store/                   # ProductsStore
-│       ├── shared/components/           # Navbar, Footer, FilterBar, ThemeToggle, UserReviews, ReviewsAiSummary, ProfileLocationMap (Leaflet)
+│       ├── shared/components/           # Navbar (badge carrito y mensajes), Footer, FilterBar, ThemeToggle, UserReviews, ReviewsAiSummary, ProfileLocationMap (Leaflet)
 │       ├── layouts/                     # PublicLayout y AdminLayout
 │       └── features/
 │           ├── home/                    # Portada con categorías principales, marcas y top sellers
 │           ├── auth/                    # Login y Registro (rutas independientes sin navbar)
-│           ├── products/                # Catálogo (navegador 3 niveles), Shop Details (likes + añadir al carrito + valoraciones), Sell Product (campos dinámicos + ISBN)
+│           ├── products/                # Catálogo (categorías 3 niveles, Explorar por ciudad + Mapa Leaflet, etiquetas Disponible/Reservado/Vendido), Shop Details (ofertas, chat, likes, carrito, valoraciones), Sell Product
+│           ├── chat/                    # Bandeja de entrada y chat en tiempo real (/messages, /messages/:id) con ofertas y contraofertas
 │           ├── favorites/               # Apartado /favorites con prendas con like
-│           ├── cart/                    # Carrito /cart con cantidades, totales e idempotencia
-│           ├── profile/                 # Perfil /profile (Editar desplegable, Mapa Leaflet por CP, Mis anuncios, Valoraciones + Agente IA)
-│           └── admin/                   # Dashboard, Productos, Papelera, Marcas, Categorías, Usuarios
+│           ├── cart/                    # Carrito /cart con cantidades, precio acordado (agreedPrice), totales e idempotencia
+│           ├── checkout/                # Pasarela de pago Stripe PaymentIntents (/checkout/:orderId) con cuenta atrás de 15 min y cancelación
+│           ├── profile/                 # Perfil /profile (Editar desplegable, Mapa Leaflet por CP, Mis anuncios, Mis reservas, Valoraciones + Agente IA)
+│           └── admin/                   # Dashboard, Productos, Papelera, Marcas, Categorías, Usuarios, Pedidos/Reservas en tiempo real
 │
-├── start.js                             # Orquestador multiplataforma (backend + backendIA + frontend)
+├── start.js                             # Orquestador multiplataforma con selector Localhost / Red local (LAN)
 ├── start.sh                             # Script de arranque para Linux/macOS
 ├── start.ps1                            # Script de arranque para Windows/PowerShell
 ├── docker-compose.yml                   # MongoDB 7.0 con Replica Set rs0
+├── README_MEJORAS.md                    # Hoja de ruta técnica (Notificaciones en tiempo real y Webhook de Stripe)
 └── README.md
 ```
 
@@ -110,7 +114,8 @@ VIntod/
 * **Framework Web:** [Express.js](https://expressjs.com/)
 * **Base de Datos:** [MongoDB](https://www.mongodb.com/) (Replica Set `rs0`)
 * **ORM:** [Prisma ORM](https://www.prisma.io/) (v5.22)
-* **Seguridad y Auth:** [Argon2](https://www.npmjs.com/package/argon2), [JWT](https://www.npmjs.com/package/jsonwebtoken) en cookies `httpOnly`, [Helmet](https://helmetjs.github.io/), [CORS](https://www.npmjs.com/package/cors), [Zod](https://zod.dev/)
+* **Seguridad y Auth:** [Argon2](https://www.npmjs.com/package/argon2), [JWT](https://www.npmjs.com/package/jsonwebtoken) en cookies `httpOnly`, [Helmet](https://helmetjs.github.io/), [CORS](https://www.npmjs.com/package/cors) estricto (localhost + LAN privada en dev), [express-rate-limit](https://www.npmjs.com/package/express-rate-limit), [Zod](https://zod.dev/)
+* **Pagos y Tiempo Real:** [Stripe PaymentIntents](https://stripe.com/docs/payments/payment-intents) (`stripe` + `@stripe/stripe-js`) y [Socket.io](https://socket.io/) (`socket.io` + `socket.io-client`)
 * **Inteligencia Artificial:** [Groq SDK](https://www.npmjs.com/package/groq-sdk) (`backendIA`)
 
 ### Frontend
@@ -231,15 +236,32 @@ Desde la raíz del proyecto:
 # En Windows (PowerShell):
 .\start.ps1
 
-# O multiplataforma con npm:
-npm start
+# O multiplataforma con npm / node (permite elegir Localhost o Red local LAN):
+node start.js          # Menú interactivo: [1] Localhost | [2] Red local (LAN)
+node start.js --lan    # Arranque directo en red local (0.0.0.0:4200 + host dinámico)
+node start.js --local  # Arranque directo solo en localhost
 ```
 
 Accesos:
-* **Marketplace Público:** [http://localhost:4200](http://localhost:4200)
+* **Marketplace Público:** [http://localhost:4200](http://localhost:4200) *(o `http://<TU_IP_LAN>:4200` en modo LAN)*
 * **Panel Admin:** [http://localhost:4200/admin](http://localhost:4200/admin)
 * **Backend API:** [http://localhost:3000/api/products](http://localhost:3000/api/products)
 * **Backend IA:** [http://localhost:3001/api/ai/health](http://localhost:3001/api/ai/health)
+
+---
+
+## ✨ Funcionalidades Destacadas Recientes
+
+* **Pagos con Stripe PaymentIntents + Reservas de 15 minutos:**
+  * Un único `PaymentIntent` por pedido (`idempotencyKey = vintod_order_<orderId>`), importes calculados exclusivamente en BD y protección contra doble clic.
+  * Al iniciar el checkout la prenda pasa a `reserved` durante **15 minutos** con cuenta atrás en vivo; si expira o el usuario cancela/cierra/recarga antes de pagar (`POST /api/orders/:orderId/cancel` con `keepalive`), el pedido se cancela, la prenda vuelve a `available` y los artículos se restauran automáticamente al carrito.
+  * Al confirmarse el pago (`PAID`), se decrementa `ProductVariant.stock` de forma atómica y la prenda pasa a `sold`.
+* **Chat Privado y Negociación de Ofertas en Tiempo Real (Socket.io):**
+  * Conversaciones privadas por prenda (`/messages`, `/messages/:id`) con validación ABAC, ofertas con límite mínimo del 50%, aceptar/rechazar/contraofertar y aplicación automática del precio acordado (`agreedPrice`) al añadir o actualizar el carrito.
+* **Explorar por Ciudad y Mapa Interactivo en el Catálogo:**
+  * Toggle **Lista | Mapa** (Leaflet con pines de precio y filtro por zona visible), chips rápidos de ciudades con contador real sincronizados con la URL, buscador ciudad/CP con autocompletado, radio de distancia Haversine (*Cerca de mí*), filtro *Entrega en mano* y ordenación por *Más cercanos*.
+* **Etiquetas de Estado en Cards de Producto:**
+  * Badges visuales **Disponible** (verde), **Reservado** (ámbar) y **Vendido** (rojo) en cada card del catálogo y perfil.
 
 ---
 
@@ -247,14 +269,19 @@ Accesos:
 
 | Módulo | Endpoints | Descripción |
 |---|---|---|
-| **Auth** | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `GET /api/auth/me`, `POST /api/auth/logout` | Registro, login, rotación de refresh tokens en BD, cookies `httpOnly` y revocación en `backlist` |
+| **Auth** | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/refresh`, `GET /api/auth/me`, `POST /api/auth/logout` | Registro y login con rate limiting, rotación de refresh tokens en BD, cookies `httpOnly` y revocación en `backlist` |
 | **Productos** | `GET/POST /api/products`, `GET /api/products/:id`, `GET /api/products/slug/:slug`, `PUT/PATCH/DELETE /api/products/:id`, `POST /api/products/:id/restore` | Catálogo con filtros jerárquicos, paginación, soft delete y restauración |
 | **Categorías** | `GET /api/categories`, `GET /api/categories/tree`, `POST/PUT/DELETE /api/categories/:id` | Listado, árbol anidado de 3 niveles y administración |
 | **Marcas / Perfiles** | `GET/POST/PUT/DELETE /api/brands`, `GET/PATCH /api/profiles/me`, `GET /api/profiles/:userId` | Gestión de marcas y perfiles públicos |
 | **Likes y Favoritos** | `GET /api/likes/me`, `GET/POST/DELETE /api/likes/product/:productId` | Likes con control `409` contra duplicados y listado de favoritos |
 | **Valoraciones** | `GET /api/reviews/me`, `GET/POST /api/reviews/user/:userId`, `DELETE /api/reviews/:reviewId` *(bloqueado `403`)* | Valoraciones con media automática y comentarios inmutables |
-| **Carrito** | `GET /api/cart`, `POST /api/cart/items`, `PATCH/DELETE /api/cart/items/:variantId`, `DELETE /api/cart` | Carrito protegido con bloqueo pesimista (`423`) e idempotencia (`DB_idempotency_keys`) |
+| **Carrito** | `GET /api/cart`, `POST /api/cart/items`, `PATCH/DELETE /api/cart/items/:variantId`, `DELETE /api/cart` | Carrito protegido con bloqueo pesimista (`423`), idempotencia (`DB_idempotency_keys`) y soporte de `agreedPrice` |
+| **Pedidos y Reservas** | `POST /api/orders/checkout`, `POST /api/orders/from-cart`, `GET /api/orders/:orderId`, `POST /api/orders/:orderId/cancel`, `GET /api/bookings/me`, `GET /api/bookings` *(ADMIN)* | Creación de pedidos `PENDING`, reserva de 15 min, cancelación con restauración de carrito e historial para usuario y Admin |
+| **Pagos (Stripe)** | `POST /api/payments/:orderId/intent`, `POST /api/payments/:orderId/confirm` | Creación/reutilización de `PaymentIntent` único y confirmación atómica e idempotente (`Order/Payment → PAID`, `Product → sold`, `stock - qty`) |
+| **Chat y Ofertas** | `POST/GET /api/conversations`, `GET/POST /api/conversations/:id/messages`, `POST /api/conversations/:id/offers`, `PATCH /api/conversations/:id/offers/:messageId` | Mensajería privada en tiempo real (Socket.io + REST) y negociación de ofertas (`ACCEPT`, `REJECT`, `COUNTER`) |
 | **IA (`:3001`)** | `GET /api/ai/health`, `POST /api/ai/ask`, `POST /api/ai/reviews-summary` | Chatbot de catálogo/prendas y agente resumen de valoraciones con Groq |
+
+> 📌 Consulta también [README_MEJORAS.md](./README_MEJORAS.md) para la hoja de ruta técnica de Notificaciones en tiempo real y Webhooks de Stripe.
 
 ---
 
