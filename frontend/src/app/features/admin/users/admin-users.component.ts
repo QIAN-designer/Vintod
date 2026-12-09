@@ -7,7 +7,6 @@ import { TableComponent, TableColumn } from '../../../shared/components/table/ta
 import { BadgeComponent } from '../../../shared/components/badge/badge.component';
 import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
-import { AppDatePipe } from '../../../shared/pipes/date.pipe';
 
 @Component({
   selector: 'app-admin-users',
@@ -17,8 +16,7 @@ import { AppDatePipe } from '../../../shared/pipes/date.pipe';
     TableComponent,
     BadgeComponent,
     SearchBarComponent,
-    ModalComponent,
-    AppDatePipe
+    ModalComponent
   ],
   template: `
     <div class="space-y-6">

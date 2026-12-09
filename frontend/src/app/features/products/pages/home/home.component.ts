@@ -8,7 +8,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { CarouselComponent } from '../../../../shared/components/carousel/carousel.component';
 import { CategoryCardComponent, CategoryCardItem } from '../../components/category-card/category-card.component';
 import { LocationCardComponent, LocationItem } from '../../components/location-card/location-card.component';
-import { HostCardComponent, HostItem } from '../../components/host-card/host-card.component';
+import { HostItem } from '../../components/host-card/host-card.component';
 import { ProductCardComponent } from '../../components/product-card/product-card.component';
 import { ProductSkeletonComponent } from '../../components/product-skeleton/product-skeleton.component';
 import { SearchBarComponent } from '../../../../shared/components/search-bar/search-bar.component';
@@ -22,7 +22,6 @@ import Swal from 'sweetalert2';
     CarouselComponent,
     CategoryCardComponent,
     LocationCardComponent,
-    HostCardComponent,
     ProductCardComponent,
     ProductSkeletonComponent,
     SearchBarComponent

@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { ProductService } from '../../../../core/services/product.service';
 import { AuthStore } from '../../../../core/auth/auth.store';
 import { Brand, Category } from '../../../../core/models/marketplace.model';
@@ -18,7 +18,7 @@ interface UploadedImage {
 @Component({
   selector: 'app-sell-product',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink],
+  imports: [CommonModule, ReactiveFormsModule],
   template: `
     <div class="relative w-full pb-24 px-4 sm:px-6 lg:px-8 text-slate-900 dark:text-stone-100 transition-colors duration-300">
       <div class="max-w-6xl mx-auto pt-4">

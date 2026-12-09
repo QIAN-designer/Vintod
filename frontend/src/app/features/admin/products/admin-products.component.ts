@@ -10,7 +10,6 @@ import { BadgeComponent } from '../../../shared/components/badge/badge.component
 import { SearchBarComponent } from '../../../shared/components/search-bar/search-bar.component';
 import { ModalComponent } from '../../../shared/components/modal/modal.component';
 import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
-import { AppDatePipe } from '../../../shared/pipes/date.pipe';
 
 @Component({
   selector: 'app-admin-products',
@@ -22,8 +21,7 @@ import { AppDatePipe } from '../../../shared/pipes/date.pipe';
     BadgeComponent,
     SearchBarComponent,
     ModalComponent,
-    AppCurrencyPipe,
-    AppDatePipe
+    AppCurrencyPipe
   ],
   template: `
     <div class="space-y-6">

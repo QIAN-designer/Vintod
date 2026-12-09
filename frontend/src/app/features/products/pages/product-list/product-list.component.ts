@@ -1,5 +1,5 @@
 import { Component, OnInit, OnDestroy, inject, signal, computed } from "@angular/core";
-import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { CommonModule } from "@angular/common";
 import { Subscription } from "rxjs";
 import { ProductsStore } from "../../../../core/store/products.store";
@@ -10,14 +10,12 @@ import { EmptyStateComponent } from "../../../../shared/components/empty-state/e
 import { ErrorStateComponent } from "../../../../shared/components/error-state/error-state.component";
 import { ProductCardComponent } from "../../components/product-card/product-card.component";
 import { ProductSkeletonComponent } from "../../components/product-skeleton/product-skeleton.component";
-import { SearchBarComponent } from "../../../../shared/components/search-bar/search-bar.component";
 import { FilterBarComponent, FilterCriteria } from "../../../../shared/components/filter-bar/filter-bar.component";
 import { PaginationComponent } from "../../../../shared/components/pagination/pagination.component";
 import { CarouselComponent } from "../../../../shared/components/carousel/carousel.component";
 import { CategoryCardComponent, CategoryCardItem } from "../../components/category-card/category-card.component";
 import { LocationCardComponent, LocationItem } from "../../components/location-card/location-card.component";
-import { HostCardComponent, HostItem } from "../../components/host-card/host-card.component";
-import { ThemeToggleComponent } from "../../../../shared/components/theme-toggle/theme-toggle.component";
+import { HostItem } from "../../components/host-card/host-card.component";
 import { CatalogChatbotComponent } from "../../components/catalog-chatbot/catalog-chatbot.component";
 import Swal from "sweetalert2";
 
@@ -26,19 +24,15 @@ import Swal from "sweetalert2";
   standalone: true,
   imports: [
     CommonModule,
-    RouterLink,
     ProductCardComponent,
     ProductSkeletonComponent,
     EmptyStateComponent,
     ErrorStateComponent,
-    SearchBarComponent,
     FilterBarComponent,
     PaginationComponent,
     CarouselComponent,
     CategoryCardComponent,
     LocationCardComponent,
-    HostCardComponent,
-    ThemeToggleComponent,
     CatalogChatbotComponent
   ],
   templateUrl: "./product-list.component.html"
