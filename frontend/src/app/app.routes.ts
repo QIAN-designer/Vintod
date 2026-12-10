@@ -111,8 +111,7 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        redirectTo: 'products',
-        pathMatch: 'full'
+        loadComponent: () => import('./features/admin/dashboard/dashboard.component').then(m => m.DashboardComponent)
       },
       {
         path: 'products',

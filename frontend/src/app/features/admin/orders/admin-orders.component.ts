@@ -126,7 +126,7 @@ import { BookingService, BookingItem } from '../../../core/services/booking.serv
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-stone-800/80">
                 @for (booking of filteredBookings(); track booking.id) {
-                  <tr class="hover:bg-slate-50/80 dark:hover:bg-stone-800/40 transition-colors">
+                  <tr class="hover:bg-slate-50 dark:bg-[#0f1c20]/70/80 dark:hover:bg-stone-800/40 transition-colors">
                     <td class="px-5 py-3.5 font-mono text-xs font-bold text-slate-700 dark:text-stone-300 whitespace-nowrap">
                       #{{ booking.orderId.slice(-6).toUpperCase() }}
                     </td>
@@ -235,7 +235,7 @@ import { BookingService, BookingItem } from '../../../core/services/booking.serv
               <button
                 type="button"
                 (click)="selectedBooking.set(null)"
-                class="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-stone-800 flex items-center justify-center text-slate-500 cursor-pointer"
+                class="w-8 h-8 rounded-full hover:bg-slate-100 dark:bg-white/10 dark:hover:bg-stone-800 flex items-center justify-center text-slate-500 dark:text-slate-400 cursor-pointer"
               >
                 <span class="material-symbols-outlined text-[20px]">close</span>
               </button>
@@ -267,7 +267,7 @@ import { BookingService, BookingItem } from '../../../core/services/booking.serv
                 <p class="text-xs text-slate-500 dark:text-stone-400">Importe</p>
                 <p class="font-extrabold text-slate-900 dark:text-stone-100">
                   {{ (booking.price * booking.quantity) | currency:'EUR':'symbol':'1.2-2' }}
-                  <span class="text-xs font-normal text-slate-500">({{ booking.quantity }} ud.)</span>
+                  <span class="text-xs font-normal text-slate-500 dark:text-slate-400">({{ booking.quantity }} ud.)</span>
                 </p>
               </div>
             </div>

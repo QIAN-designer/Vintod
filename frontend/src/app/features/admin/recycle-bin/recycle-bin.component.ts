@@ -26,12 +26,12 @@ import { AppDatePipe } from '../../../shared/pipes/date.pipe';
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="text-2xl font-bold tracking-tight text-slate-900">Artículos Eliminados</h1>
-            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Artículos Eliminados</h1>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30">
               deletedAt ≠ null
             </span>
           </div>
-          <p class="text-sm text-slate-500 mt-1">
+          <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Papelera y auditoría de prendas dadas de baja lógicamente (soft delete). Puedes reactivarlas al catálogo activo en cualquier momento.
           </p>
         </div>
@@ -39,9 +39,9 @@ import { AppDatePipe } from '../../../shared/pipes/date.pipe';
           <button
             type="button"
             (click)="reload()"
-            class="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 shadow-xs transition-all"
+            class="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 dark:text-stone-200 bg-white/80 dark:bg-[#15262b]/80 border border-slate-300 dark:border-white/15 rounded-lg hover:bg-slate-50 dark:bg-[#0f1c20]/70 shadow-xs transition-all"
           >
-            <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg class="w-4 h-4 text-slate-500 dark:text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
             <span>Actualizar</span>
@@ -66,7 +66,7 @@ import { AppDatePipe } from '../../../shared/pipes/date.pipe';
       </div>
 
       <!-- Search Toolbar -->
-      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row gap-4 items-center justify-between">
+      <div class="bg-white/80 dark:bg-[#15262b]/80 p-4 rounded-xl border border-slate-200 dark:border-white/10 shadow-xs flex flex-col sm:flex-row gap-4 items-center justify-between">
         <div class="w-full sm:w-96">
           <app-search-bar
             placeholder="Buscar prenda eliminada por título, marca o descripción..."
@@ -74,8 +74,8 @@ import { AppDatePipe } from '../../../shared/pipes/date.pipe';
             (searchChange)="searchQuery.set($event)"
           ></app-search-bar>
         </div>
-        <div class="text-xs text-slate-500">
-          Total eliminados: <span class="font-bold text-slate-800">{{ store.deletedProducts().length }}</span> prendas
+        <div class="text-xs text-slate-500 dark:text-slate-400">
+          Total eliminados: <span class="font-bold text-slate-800 dark:text-stone-100">{{ store.deletedProducts().length }}</span> prendas
         </div>
       </div>
 
@@ -93,7 +93,7 @@ import { AppDatePipe } from '../../../shared/pipes/date.pipe';
       <!-- Cell Templates -->
       <ng-template #titleTpl let-prod="row">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center opacity-75">
+          <div class="w-10 h-10 rounded-lg overflow-hidden bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 shrink-0 flex items-center justify-center opacity-75">
             @if (prod.image) {
               <img [src]="prod.image" [alt]="prod.title" class="w-full h-full object-cover">
             } @else {
@@ -101,10 +101,10 @@ import { AppDatePipe } from '../../../shared/pipes/date.pipe';
             }
           </div>
           <div>
-            <div class="font-semibold text-slate-900">{{ prod.title }}</div>
+            <div class="font-semibold text-slate-900 dark:text-white">{{ prod.title }}</div>
             <div class="text-xs text-slate-400 truncate max-w-xs">{{ prod.description }}</div>
             @if (prod.slug) {
-              <span class="inline-block mt-0.5 text-[10px] font-mono text-slate-500 bg-slate-100 px-1 rounded">
+              <span class="inline-block mt-0.5 text-[10px] font-mono text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-white/10 px-1 rounded">
                 /{{ prod.slug }}
               </span>
             }
@@ -113,12 +113,12 @@ import { AppDatePipe } from '../../../shared/pipes/date.pipe';
       </ng-template>
 
       <ng-template #priceTpl let-prod="row">
-        <span class="font-bold text-slate-900">{{ prod.price | appCurrency }}</span>
+        <span class="font-bold text-slate-900 dark:text-white">{{ prod.price | appCurrency }}</span>
       </ng-template>
 
       <ng-template #deletedAtTpl let-prod="row">
         <div class="text-xs">
-          <span class="font-mono text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded">
+          <span class="font-mono text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 px-2 py-0.5 rounded">
             {{ prod.deletedAt | appDate:'full' }}
           </span>
           <div class="text-[11px] text-slate-400 mt-1">

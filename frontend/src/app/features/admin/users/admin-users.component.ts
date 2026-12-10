@@ -22,8 +22,8 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
     <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold tracking-tight text-slate-900">Usuarios & Vendedores</h1>
-          <p class="text-sm text-slate-500 mt-1">
+          <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Usuarios & Vendedores</h1>
+          <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Gestión de permisos, roles, moderación de perfiles y actividad de la comunidad.
           </p>
         </div>
@@ -40,7 +40,7 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
       </div>
 
       <!-- Search & Filters -->
-      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row gap-4 items-center justify-between">
+      <div class="bg-white/80 dark:bg-[#15262b]/80 p-4 rounded-xl border border-slate-200 dark:border-white/10 shadow-xs flex flex-col sm:flex-row gap-4 items-center justify-between">
         <div class="w-full sm:w-96">
           <app-search-bar
             placeholder="Buscar por nombre, correo o ciudad..."
@@ -52,7 +52,7 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
           <select
             [value]="roleFilter()"
             (change)="onRoleChange($event)"
-            class="py-2 px-3 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+            class="py-2 px-3 text-sm bg-white/80 dark:bg-[#15262b]/80 border border-slate-300 dark:border-white/15 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
           >
             <option value="all">Todos los roles</option>
             <option value="user">Usuario / Vendedor</option>
@@ -77,7 +77,7 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
         <div class="flex items-center gap-3">
           <img [src]="u.avatar" alt="Avatar" class="w-9 h-9 rounded-full object-cover ring-1 ring-slate-200" />
           <div>
-            <div class="font-semibold text-slate-900">{{ u.name }}</div>
+            <div class="font-semibold text-slate-900 dark:text-white">{{ u.name }}</div>
             <div class="text-xs text-slate-400">{{ u.email }}</div>
           </div>
         </div>
@@ -96,9 +96,9 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
       </ng-template>
 
       <ng-template #activityTpl let-u="row">
-        <div class="text-xs text-slate-600">
-          <span class="font-semibold text-slate-800">{{ u.productsCount }}</span> prendas • 
-          <span class="font-semibold text-slate-800">{{ u.salesCount }}</span> ventas
+        <div class="text-xs text-slate-600 dark:text-stone-300">
+          <span class="font-semibold text-slate-800 dark:text-stone-100">{{ u.productsCount }}</span> prendas • 
+          <span class="font-semibold text-slate-800 dark:text-stone-100">{{ u.salesCount }}</span> ventas
         </div>
       </ng-template>
 
@@ -117,7 +117,7 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
             type="button"
             (click)="openEditModal(u)"
             title="Editar usuario"
-            class="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-teal-700 hover:border-teal-300 bg-white hover:bg-slate-50 transition-colors"
+            class="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-stone-300 hover:text-teal-700 hover:border-teal-300 bg-white/80 dark:bg-[#15262b]/80 hover:bg-slate-50 dark:bg-[#0f1c20]/70 transition-colors"
           >
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -127,7 +127,7 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
             type="button"
             (click)="deleteUser(u)"
             title="Eliminar usuario"
-            class="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 transition-colors"
+            class="p-1.5 rounded-lg border border-rose-200 dark:border-rose-500/30 text-rose-600 hover:bg-rose-50 dark:bg-rose-500/15 transition-colors"
           >
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -145,31 +145,31 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
       >
         <form [formGroup]="userForm" (ngSubmit)="saveUser()" class="space-y-4">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 uppercase">Nombre completo</label>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-stone-200 uppercase">Nombre completo</label>
             <input
               type="text"
               formControlName="name"
               placeholder="Ej: Laura Gómez"
-              class="mt-1 block w-full py-2 px-3 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500"
+              class="mt-1 block w-full py-2 px-3 text-sm bg-white/80 dark:bg-[#15262b]/80 border border-slate-300 dark:border-white/15 rounded-lg focus:ring-2 focus:ring-teal-500"
             />
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-700 uppercase">Correo electrónico</label>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-stone-200 uppercase">Correo electrónico</label>
             <input
               type="email"
               formControlName="email"
               placeholder="laura@ejemplo.com"
-              class="mt-1 block w-full py-2 px-3 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500"
+              class="mt-1 block w-full py-2 px-3 text-sm bg-white/80 dark:bg-[#15262b]/80 border border-slate-300 dark:border-white/15 rounded-lg focus:ring-2 focus:ring-teal-500"
             />
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-semibold text-slate-700 uppercase">Rol</label>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-stone-200 uppercase">Rol</label>
               <select
                 formControlName="role"
-                class="mt-1 block w-full py-2 px-3 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500"
+                class="mt-1 block w-full py-2 px-3 text-sm bg-white/80 dark:bg-[#15262b]/80 border border-slate-300 dark:border-white/15 rounded-lg focus:ring-2 focus:ring-teal-500"
               >
                 <option value="user">Usuario estándar</option>
                 <option value="moderator">Moderador de contenido</option>
@@ -178,21 +178,21 @@ import { ModalComponent } from '../../../shared/components/modal/modal.component
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-slate-700 uppercase">Ciudad</label>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-stone-200 uppercase">Ciudad</label>
               <input
                 type="text"
                 formControlName="city"
                 placeholder="Madrid"
-                class="mt-1 block w-full py-2 px-3 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500"
+                class="mt-1 block w-full py-2 px-3 text-sm bg-white/80 dark:bg-[#15262b]/80 border border-slate-300 dark:border-white/15 rounded-lg focus:ring-2 focus:ring-teal-500"
               />
             </div>
           </div>
 
-          <div class="pt-4 flex justify-end gap-3 border-t border-slate-100">
+          <div class="pt-4 flex justify-end gap-3 border-t border-slate-100 dark:border-white/10">
             <button
               type="button"
               (click)="closeModal()"
-              class="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
+              class="px-4 py-2 text-sm font-medium text-slate-700 dark:text-stone-200 bg-white/80 dark:bg-[#15262b]/80 border border-slate-300 dark:border-white/15 rounded-lg hover:bg-slate-50 dark:bg-[#0f1c20]/70 transition-colors"
             >
               Cancelar
             </button>

@@ -28,15 +28,15 @@ import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
       <!-- Header -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-bold tracking-tight text-slate-900">Gestión del Catálogo de Prendas</h1>
-          <p class="text-sm text-slate-500 mt-1">
+          <h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Gestión del Catálogo de Prendas</h1>
+          <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Administración completa de prendas en venta conectadas directamente al backend de Express y MongoDB.
           </p>
         </div>
         <div class="flex items-center gap-3">
           <a
             routerLink="/admin/recycle-bin"
-            class="inline-flex items-center gap-2 px-3.5 py-2.5 text-sm font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg shadow-2xs transition-all"
+            class="inline-flex items-center gap-2 px-3.5 py-2.5 text-sm font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 border border-rose-200 dark:border-rose-500/30 rounded-lg shadow-2xs transition-all"
             title="Ver prendas eliminadas (deletedAt ≠ null) para reactivarlas"
           >
             <svg class="w-4 h-4 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -58,7 +58,7 @@ import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
       </div>
 
       <!-- Search Toolbar -->
-      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col sm:flex-row gap-4 items-center justify-between">
+      <div class="bg-white/80 dark:bg-[#15262b]/80 p-4 rounded-xl border border-slate-200 dark:border-white/10 shadow-xs flex flex-col sm:flex-row gap-4 items-center justify-between">
         <div class="w-full sm:w-96">
           <app-search-bar
             placeholder="Buscar prenda por título, descripción o marca..."
@@ -66,8 +66,8 @@ import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
             (searchChange)="store.setSearchFilter($event)"
           ></app-search-bar>
         </div>
-        <div class="text-xs text-slate-500">
-          Total prendas: <span class="font-bold text-slate-800">{{ store.products().length }}</span>
+        <div class="text-xs text-slate-500 dark:text-slate-400">
+          Total prendas: <span class="font-bold text-slate-800 dark:text-stone-100">{{ store.products().length }}</span>
         </div>
       </div>
 
@@ -85,7 +85,7 @@ import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
       <!-- Cell Templates -->
       <ng-template #titleTpl let-prod="row">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-lg overflow-hidden bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center">
+          <div class="w-10 h-10 rounded-lg overflow-hidden bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/10 shrink-0 flex items-center justify-center">
             @if (prod.image) {
               <img [src]="prod.image" [alt]="prod.title" class="w-full h-full object-cover">
             } @else {
@@ -93,7 +93,7 @@ import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
             }
           </div>
           <div>
-            <div class="font-semibold text-slate-900">{{ prod.title }}</div>
+            <div class="font-semibold text-slate-900 dark:text-white">{{ prod.title }}</div>
             <div class="text-xs text-slate-400 truncate max-w-xs">{{ prod.description }}</div>
             @if (prod.slug) {
               <span class="inline-block mt-0.5 text-[10px] font-mono text-teal-600 bg-teal-50 px-1 rounded">
@@ -105,7 +105,7 @@ import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
       </ng-template>
 
       <ng-template #priceTpl let-prod="row">
-        <span class="font-bold text-slate-900">{{ prod.price | appCurrency }}</span>
+        <span class="font-bold text-slate-900 dark:text-white">{{ prod.price | appCurrency }}</span>
       </ng-template>
 
       <ng-template #badgeTpl let-prod="row">
@@ -115,7 +115,7 @@ import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
       </ng-template>
 
       <ng-template #conditionTpl let-prod="row">
-        <span class="text-xs font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
+        <span class="text-xs font-medium text-slate-600 dark:text-stone-300 bg-slate-100 dark:bg-white/10 px-2 py-0.5 rounded">
           {{ prod.condition }}
         </span>
       </ng-template>
@@ -147,7 +147,7 @@ import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
             type="button"
             (click)="openEditModal(prod)"
             title="Editar prenda"
-            class="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-teal-700 hover:border-teal-300 bg-white hover:bg-slate-50 transition-colors"
+            class="p-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-slate-600 dark:text-stone-300 hover:text-teal-700 hover:border-teal-300 bg-white/80 dark:bg-[#15262b]/80 hover:bg-slate-50 dark:bg-[#0f1c20]/70 transition-colors"
           >
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -159,7 +159,7 @@ import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
             type="button"
             (click)="deleteProduct(prod)"
             title="Eliminar prenda"
-            class="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 transition-colors"
+            class="p-1.5 rounded-lg border border-rose-200 dark:border-rose-500/30 text-rose-600 hover:bg-rose-50 dark:bg-rose-500/15 transition-colors"
           >
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -177,12 +177,12 @@ import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
       >
         <form [formGroup]="productForm" (ngSubmit)="saveProduct()" class="space-y-4">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 uppercase">Título de la prenda</label>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-stone-200 uppercase">Título de la prenda</label>
             <input
               type="text"
               formControlName="title"
               placeholder="Ej: Sudadera vintage oversized"
-              class="mt-1 block w-full py-2 px-3 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500"
+              class="mt-1 block w-full py-2 px-3 text-sm bg-white/80 dark:bg-[#15262b]/80 border border-slate-300 dark:border-white/15 rounded-lg focus:ring-2 focus:ring-teal-500"
             />
             @if (productForm.get('title')?.invalid && productForm.get('title')?.touched) {
               <p class="text-xs text-rose-600 mt-1">El título debe tener entre 3 y 50 caracteres.</p>
@@ -190,12 +190,12 @@ import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-700 uppercase">Descripción</label>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-stone-200 uppercase">Descripción</label>
             <textarea
               formControlName="description"
               rows="3"
               placeholder="Detalla estado, medidas, tejido y cualquier detalle relevante..."
-              class="mt-1 block w-full py-2 px-3 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500"
+              class="mt-1 block w-full py-2 px-3 text-sm bg-white/80 dark:bg-[#15262b]/80 border border-slate-300 dark:border-white/15 rounded-lg focus:ring-2 focus:ring-teal-500"
             ></textarea>
             @if (productForm.get('description')?.invalid && productForm.get('description')?.touched) {
               <p class="text-xs text-rose-600 mt-1">La descripción debe tener al menos 10 caracteres.</p>
@@ -204,13 +204,13 @@ import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-semibold text-slate-700 uppercase">Precio (€)</label>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-stone-200 uppercase">Precio (€)</label>
               <input
                 type="number"
                 step="0.01"
                 formControlName="price"
                 placeholder="25.00"
-                class="mt-1 block w-full py-2 px-3 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500"
+                class="mt-1 block w-full py-2 px-3 text-sm bg-white/80 dark:bg-[#15262b]/80 border border-slate-300 dark:border-white/15 rounded-lg focus:ring-2 focus:ring-teal-500"
               />
               @if (productForm.get('price')?.invalid && productForm.get('price')?.touched) {
                 <p class="text-xs text-rose-600 mt-1">Introduce un precio válido mayor a 0.</p>
@@ -218,10 +218,10 @@ import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-slate-700 uppercase">Marca</label>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-stone-200 uppercase">Marca</label>
               <select
                 formControlName="brand"
-                class="mt-1 block w-full py-2 px-3 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500"
+                class="mt-1 block w-full py-2 px-3 text-sm bg-white/80 dark:bg-[#15262b]/80 border border-slate-300 dark:border-white/15 rounded-lg focus:ring-2 focus:ring-teal-500"
               >
                 <option value="">Selecciona marca</option>
                 @for (b of adminStore.brands(); track b.id) {
@@ -233,10 +233,10 @@ import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label class="block text-xs font-semibold text-slate-700 uppercase">Talla</label>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-stone-200 uppercase">Talla</label>
               <select
                 formControlName="size"
-                class="mt-1 block w-full py-2 px-3 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500"
+                class="mt-1 block w-full py-2 px-3 text-sm bg-white/80 dark:bg-[#15262b]/80 border border-slate-300 dark:border-white/15 rounded-lg focus:ring-2 focus:ring-teal-500"
               >
                 <option value="">Selecciona talla</option>
                 <option value="XXS">XXS</option>
@@ -254,10 +254,10 @@ import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-slate-700 uppercase">Estado / Condición</label>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-stone-200 uppercase">Estado / Condición</label>
               <select
                 formControlName="condition"
-                class="mt-1 block w-full py-2 px-3 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500"
+                class="mt-1 block w-full py-2 px-3 text-sm bg-white/80 dark:bg-[#15262b]/80 border border-slate-300 dark:border-white/15 rounded-lg focus:ring-2 focus:ring-teal-500"
               >
                 <option value="">Selecciona estado</option>
                 @for (c of adminStore.conditions(); track c.id) {
@@ -268,10 +268,10 @@ import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
           </div>
 
           <div class="pt-2">
-            <div class="flex items-center justify-between p-3 rounded-lg border border-slate-200 bg-slate-50/60">
+            <div class="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0f1c20]/70/60">
               <div class="flex flex-col">
-                <span class="text-xs font-semibold text-slate-800 uppercase tracking-wide">Visibilidad en el catálogo</span>
-                <span class="text-xs text-slate-500 mt-0.5">
+                <span class="text-xs font-semibold text-slate-800 dark:text-stone-100 uppercase tracking-wide">Visibilidad en el catálogo</span>
+                <span class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   {{ productForm.get('isActive')?.value ? 'La prenda está activa y visible para los compradores' : 'La prenda está pausada / oculta' }}
                 </span>
               </div>
@@ -281,16 +281,16 @@ import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
                   formControlName="isActive"
                   class="sr-only peer"
                 />
-                <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-teal-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-teal-600"></div>
+                <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-teal-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white/80 dark:bg-[#15262b]/80 after:border-slate-300 dark:border-white/15 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-teal-600"></div>
               </label>
             </div>
           </div>
 
-          <div class="pt-4 flex justify-end gap-3 border-t border-slate-100">
+          <div class="pt-4 flex justify-end gap-3 border-t border-slate-100 dark:border-white/10">
             <button
               type="button"
               (click)="closeModal()"
-              class="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors"
+              class="px-4 py-2 text-sm font-medium text-slate-700 dark:text-stone-200 bg-white/80 dark:bg-[#15262b]/80 border border-slate-300 dark:border-white/15 rounded-lg hover:bg-slate-50 dark:bg-[#0f1c20]/70 transition-colors"
             >
               Cancelar
             </button>

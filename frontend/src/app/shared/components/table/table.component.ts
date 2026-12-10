@@ -15,14 +15,14 @@ export interface TableColumn<T = any> {
     standalone: true,
     imports: [CommonModule],
     template: `
-        <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
-            <table class="min-w-full divide-y divide-gray-200 text-left text-sm">
-                <thead class="bg-gray-50/75">
+        <div class="overflow-x-auto rounded-2xl border border-stone-200/70 dark:border-white/10 bg-white/80 dark:bg-[#15262b]/80 backdrop-blur-sm shadow-sm">
+            <table class="min-w-full divide-y divide-stone-200/70 dark:divide-white/10 text-left text-sm">
+                <thead class="bg-stone-50/80 dark:bg-[#0f1c20]/80">
                     <tr>
                         @for (col of columns; track col.key) {
                             <th
                                 scope="col"
-                                class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-gray-500"
+                                class="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
                                 [class.text-center]="col.align === 'center'"
                                 [class.text-right]="col.align === 'right'"
                                 [class.text-left]="!col.align || col.align === 'left'"
@@ -34,23 +34,23 @@ export interface TableColumn<T = any> {
                         @if (hasActions) {
                             <th
                                 scope="col"
-                                class="px-5 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-gray-500"
+                                class="px-5 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
                             >
                                 Acciones
                             </th>
                         }
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-100 bg-white">
+                <tbody class="divide-y divide-stone-200/50 dark:divide-white/5 bg-transparent">
                     @if (loading) {
                         <tr>
                             <td
                                 [attr.colspan]="columns.length + (hasActions ? 1 : 0)"
-                                class="px-5 py-12 text-center text-gray-500"
+                                class="px-5 py-12 text-center text-slate-500 dark:text-slate-400"
                             >
                                 <div class="inline-flex items-center gap-2">
                                     <div
-                                        class="h-5 w-5 animate-spin rounded-full border-2 border-vinted border-t-transparent"
+                                        class="h-5 w-5 animate-spin rounded-full border-2 border-[#007782] border-t-transparent"
                                     ></div>
                                     <span>Cargando datos...</span>
                                 </div>
@@ -60,20 +60,20 @@ export interface TableColumn<T = any> {
                         <tr>
                             <td
                                 [attr.colspan]="columns.length + (hasActions ? 1 : 0)"
-                                class="px-5 py-12 text-center text-gray-500"
+                                class="px-5 py-12 text-center text-slate-500 dark:text-slate-400"
                             >
-                                <p class="text-sm font-medium text-gray-600">{{ emptyMessage }}</p>
-                                <p class="mt-1 text-xs text-gray-400">
+                                <p class="text-sm font-medium text-slate-700 dark:text-stone-200">{{ emptyMessage }}</p>
+                                <p class="mt-1 text-xs text-slate-400 dark:text-slate-500">
                                     Prueba ajustando los filtros o añadiendo nuevos elementos.
                                 </p>
                             </td>
                         </tr>
                     } @else {
                         @for (row of data; track trackByFn(row)) {
-                            <tr class="hover:bg-gray-50/60 transition-colors">
+                            <tr class="hover:bg-stone-50/70 dark:hover:bg-white/5 transition-colors">
                                 @for (col of columns; track col.key) {
                                     <td
-                                        class="whitespace-nowrap px-5 py-4 text-sm text-gray-700"
+                                        class="whitespace-nowrap px-5 py-4 text-sm text-slate-700 dark:text-stone-200"
                                         [class.text-center]="col.align === 'center'"
                                         [class.text-right]="col.align === 'right'"
                                     >

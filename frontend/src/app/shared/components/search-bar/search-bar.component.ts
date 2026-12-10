@@ -7,7 +7,7 @@ import { FormsModule } from '@angular/forms';
   imports: [FormsModule],
   template: `
     <div class="relative w-full">
-      <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-outline">
+      <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 dark:text-slate-500">
         <span class="material-symbols-outlined text-[20px]">search</span>
       </div>
       <input
@@ -16,7 +16,7 @@ import { FormsModule } from '@angular/forms';
         [ngModel]="searchTerm"
         (ngModelChange)="onSearchChange($event)"
         (keyup.enter)="emitImmediate()"
-        class="block w-full pl-10 pr-10 py-2.5 text-sm bg-surface-container-low border border-outline-variant/40 rounded-full text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary focus:bg-surface transition-all"
+        class="block w-full pl-10 pr-10 py-2.5 text-sm bg-white/75 dark:bg-[#0d171a]/80 border border-stone-200/70 dark:border-white/10 rounded-full text-slate-900 dark:text-stone-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-[#007782]/40 transition-all"
       />
       @if (searchTerm) {
         <button

@@ -12,19 +12,19 @@ import { Component, Input, Output, EventEmitter } from '@angular/core';
         <!-- Dialog Box -->
         <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
           <div
-            class="relative transform overflow-hidden rounded-xl bg-white text-left shadow-2xl transition-all sm:my-8 sm:w-full"
+            class="relative transform overflow-hidden rounded-2xl bg-white/95 dark:bg-[#111e21]/95 backdrop-blur-md border border-stone-200/70 dark:border-white/10 text-left shadow-2xl transition-all sm:my-8 sm:w-full"
             [class]="maxWidthClass"
             (click)="$event.stopPropagation()"
           >
             <!-- Modal Header -->
-            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
-              <h3 class="text-lg font-semibold text-gray-900" id="modal-title">
+            <div class="px-6 py-4 border-b border-stone-200/60 dark:border-white/10 flex items-center justify-between bg-stone-50/70 dark:bg-[#0f1c20]/70">
+              <h3 class="text-lg font-semibold text-slate-900 dark:text-white" id="modal-title">
                 {{ title }}
               </h3>
               <button
                 type="button"
                 (click)="close()"
-                class="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 focus:outline-none transition-colors"
+                class="rounded-lg p-1.5 text-slate-400 hover:bg-stone-200/60 dark:hover:bg-white/10 hover:text-slate-600 dark:hover:text-white focus:outline-none transition-colors"
               >
                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -33,14 +33,14 @@ import { Component, Input, Output, EventEmitter } from '@angular/core';
             </div>
 
             <!-- Modal Body -->
-            <div class="p-6">
+            <div class="p-6 text-slate-700 dark:text-stone-200">
               <ng-content select="[body]"></ng-content>
               <ng-content></ng-content>
             </div>
 
             <!-- Modal Footer -->
             @if (showFooter) {
-              <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end gap-3">
+              <div class="px-6 py-4 bg-stone-50/70 dark:bg-[#0f1c20]/70 border-t border-stone-200/60 dark:border-white/10 flex justify-end gap-3">
                 <ng-content select="[footer]"></ng-content>
               </div>
             }

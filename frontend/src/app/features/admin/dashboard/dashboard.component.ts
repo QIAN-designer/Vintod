@@ -1,255 +1,497 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import Swal from 'sweetalert2';
 import { ProductsStore } from '../../../core/store/products.store';
 import { AdminStore } from '../../../core/services/admin.store';
-import { AppCurrencyPipe } from '../../../shared/pipes/currency.pipe';
-import { AppDatePipe } from '../../../shared/pipes/date.pipe';
-import { BadgeComponent } from '../../../shared/components/badge/badge.component';
+import { Product } from '../../../core/models/marketplace.model';
+
+type QuickStatusFilter = 'ALL' | 'ACTIVE' | 'PENDING';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink, AppCurrencyPipe, AppDatePipe, BadgeComponent],
+  imports: [RouterLink, CurrencyPipe],
   template: `
     <div class="space-y-6">
-      <!-- Welcome Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 class="text-2xl font-bold tracking-tight text-slate-900">Panel de Control General</h1>
-          <p class="text-sm text-slate-500 mt-1">Supervisión en tiempo real de catálogo, moderación, vendedores y pedidos.</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <a
-            routerLink="/admin/recycle-bin"
-            class="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg shadow-2xs transition-all"
-            title="Ver y reactivar artículos eliminados (deletedAt)"
-          >
-            <svg class="w-4 h-4 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-            </svg>
-            <span>Papelera ({{ productsStore.deletedProducts().length }})</span>
-          </a>
-          <a
-            routerLink="/admin/products/new"
-            class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-lg shadow-sm transition-all"
-          >
-            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-            </svg>
-            <span>Nueva Prenda</span>
-          </a>
-        </div>
-      </div>
-
-      <!-- Stat Cards Grid -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <!-- Total Products Card -->
-        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:border-teal-300 transition-colors">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Prendas en Catálogo</span>
-            <div class="p-2 bg-teal-50 text-teal-600 rounded-lg">
-              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-              </svg>
-            </div>
+      <!-- Fila de 4 Tarjetas KPI -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 my-1">
+        <!-- KPI 1: Total Prendas -->
+        <div
+          class="rounded-2xl p-4 bg-white/70 dark:bg-[#15262b]/80 border border-teal-500/30 backdrop-blur-sm flex items-start justify-between shadow-2xs"
+        >
+          <div>
+            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Prendas</p>
+            <p class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">
+              {{ productsStore.totalProductsCount() }}
+            </p>
+            <p class="text-xs font-semibold text-[#007782] dark:text-teal-300 mt-1">
+              {{ stats().productsGrowth }}
+            </p>
           </div>
-          <div class="mt-4 flex items-baseline justify-between">
-            <span class="text-3xl font-extrabold text-slate-900">{{ productsStore.totalProductsCount() }}</span>
-            <span class="text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-              {{ productsStore.activeProductsCount() }} activas
-            </span>
-          </div>
-          <div class="mt-3 text-xs text-slate-500 flex items-center justify-between border-t border-slate-100 pt-3">
-            <span>Valor catálogo:</span>
-            <span class="font-bold text-slate-700">{{ productsStore.totalCatalogValue() | appCurrency }}</span>
+          <div class="w-10 h-10 rounded-xl bg-teal-500/15 text-[#007782] dark:text-teal-300 flex items-center justify-center">
+            <span class="material-symbols-outlined text-[22px]">checkroom</span>
           </div>
         </div>
 
-        <!-- Orders & GMV Card -->
-        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:border-teal-300 transition-colors">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Volumen Ventas</span>
-            <div class="p-2 bg-sky-50 text-sky-600 rounded-lg">
-              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
+        <!-- KPI 2: Pedidos -->
+        <div
+          class="rounded-2xl p-4 bg-white/70 dark:bg-[#15262b]/80 border border-orange-400/30 backdrop-blur-sm flex items-start justify-between shadow-2xs"
+        >
+          <div>
+            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Pedidos</p>
+            <p class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">
+              {{ adminStore.orders().length }}
+            </p>
+            <p class="text-xs font-semibold text-[#d97757] dark:text-orange-300 mt-1">
+              {{ stats().newOrders }} nuevos
+            </p>
           </div>
-          <div class="mt-4 flex items-baseline justify-between">
-            <span class="text-3xl font-extrabold text-slate-900">{{ adminStore.totalOrdersVolume() | appCurrency }}</span>
-            <span class="text-xs font-medium text-sky-600 bg-sky-50 px-2 py-0.5 rounded-full">
-              {{ adminStore.orders().length }} pedidos
-            </span>
-          </div>
-          <div class="mt-3 text-xs text-slate-500 flex items-center justify-between border-t border-slate-100 pt-3">
-            <span>Ticket medio:</span>
-            <span class="font-bold text-slate-700">
-              {{ (adminStore.totalOrdersVolume() / (adminStore.orders().length || 1)) | appCurrency }}
-            </span>
+          <div class="w-10 h-10 rounded-xl bg-orange-400/15 text-[#d97757] dark:text-orange-300 flex items-center justify-center">
+            <span class="material-symbols-outlined text-[22px]">shopping_cart</span>
           </div>
         </div>
 
-        <!-- Community Users Card -->
-        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:border-teal-300 transition-colors">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Usuarios Registrados</span>
-            <div class="p-2 bg-emerald-50 text-emerald-600 rounded-lg">
-              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-              </svg>
-            </div>
+        <!-- KPI 3: Usuarios -->
+        <div
+          class="rounded-2xl p-4 bg-white/70 dark:bg-[#15262b]/80 border border-cyan-500/30 backdrop-blur-sm flex items-start justify-between shadow-2xs"
+        >
+          <div>
+            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Usuarios</p>
+            <p class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">
+              {{ adminStore.users().length }}
+            </p>
+            <p class="text-xs font-semibold text-cyan-700 dark:text-cyan-300 mt-1">
+              Activos ({{ adminStore.activeUsersCount() }})
+            </p>
           </div>
-          <div class="mt-4 flex items-baseline justify-between">
-            <span class="text-3xl font-extrabold text-slate-900">{{ adminStore.users().length }}</span>
-            <span class="text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-              {{ adminStore.activeUsersCount() }} activos
-            </span>
-          </div>
-          <div class="mt-3 text-xs text-slate-500 flex items-center justify-between border-t border-slate-100 pt-3">
-            <span>Comunidad:</span>
-            <span class="font-bold text-slate-700">Compradores y vendedores</span>
+          <div class="w-10 h-10 rounded-xl bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 flex items-center justify-center">
+            <span class="material-symbols-outlined text-[22px]">group</span>
           </div>
         </div>
 
-        <!-- Brands & Categories Card -->
-        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:border-teal-300 transition-colors">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Taxonomía / Marcas</span>
-            <div class="p-2 bg-indigo-50 text-indigo-600 rounded-lg">
-              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-              </svg>
-            </div>
-          </div>
-          <div class="mt-4 flex items-baseline justify-between">
-            <span class="text-3xl font-extrabold text-slate-900">{{ adminStore.brands().length }}</span>
-            <span class="text-xs font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
+        <!-- KPI 4: Marcas -->
+        <div
+          class="rounded-2xl p-4 bg-white/70 dark:bg-[#15262b]/80 border border-amber-400/30 backdrop-blur-sm flex items-start justify-between shadow-2xs"
+        >
+          <div>
+            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Marcas</p>
+            <p class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">
+              {{ adminStore.brands().length }}
+            </p>
+            <p class="text-xs font-semibold text-amber-700 dark:text-amber-300 mt-1">
               {{ adminStore.categories().length }} categorías
-            </span>
+            </p>
           </div>
-          <div class="mt-3 text-xs text-slate-500 flex items-center justify-between border-t border-slate-100 pt-3">
-            <span>Estados activos:</span>
-            <span class="font-bold text-slate-700">{{ adminStore.activeConditionsCount() }} condiciones</span>
+          <div class="w-10 h-10 rounded-xl bg-amber-400/15 text-amber-700 dark:text-amber-300 flex items-center justify-center">
+            <span class="material-symbols-outlined text-[22px]">sell</span>
           </div>
         </div>
       </div>
 
-      <!-- Quick Action / Moderation Overview -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <!-- Latest Products Table -->
-        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-          <div class="p-5 border-b border-slate-100 flex items-center justify-between">
-            <div>
-              <h2 class="text-base font-bold text-slate-900">Últimas Prendas Publicadas</h2>
-              <p class="text-xs text-slate-500">Catálogo directo desde la API de backend de Vintod</p>
-            </div>
-            <a routerLink="/admin/products" class="text-xs font-semibold text-teal-600 hover:text-teal-700">
-              Ver todas ({{ productsStore.totalProductsCount() }}) →
-            </a>
+      <!-- Tabla de Gestión y Moderación ("Gestión de Productos y Pedidos") -->
+      <section
+        class="rounded-2xl bg-white/75 dark:bg-[#15262b]/75 border border-stone-200/70 dark:border-white/10 backdrop-blur-sm shadow-sm overflow-hidden"
+      >
+        <!-- Cabecera de Tabla -->
+        <div
+          class="px-5 py-4 border-b border-stone-200/60 dark:border-white/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        >
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">
+              Gestión de Productos y Pedidos
+            </h2>
+            @if (sellerFilter()) {
+              <button
+                type="button"
+                (click)="clearSellerFilter()"
+                class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#007782]/15 text-[#007782] dark:text-teal-300 cursor-pointer"
+              >
+                <span>&#64;{{ sellerFilter() }}</span>
+                <span class="material-symbols-outlined text-[14px]">close</span>
+              </button>
+            }
           </div>
 
-          <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-100 text-left text-sm">
-              <thead class="bg-slate-50/75">
+          <!-- Filtro rápido de estado -->
+          <div
+            class="inline-flex items-center rounded-full bg-stone-100/90 dark:bg-[#0d171a]/80 p-1 border border-stone-200/70 dark:border-white/10 self-start sm:self-auto"
+          >
+            <button
+              type="button"
+              (click)="setStatusFilter('ALL')"
+              class="px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer"
+              [class.bg-[#007782]]="statusFilter() === 'ALL'"
+              [class.text-white]="statusFilter() === 'ALL'"
+              [class.text-slate-600]="statusFilter() !== 'ALL'"
+              [class.dark:text-stone-300]="statusFilter() !== 'ALL'"
+            >
+              Todos
+            </button>
+            <button
+              type="button"
+              (click)="setStatusFilter('ACTIVE')"
+              class="px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer"
+              [class.bg-[#007782]]="statusFilter() === 'ACTIVE'"
+              [class.text-white]="statusFilter() === 'ACTIVE'"
+              [class.text-slate-600]="statusFilter() !== 'ACTIVE'"
+              [class.dark:text-stone-300]="statusFilter() !== 'ACTIVE'"
+            >
+              Activos
+            </button>
+            <button
+              type="button"
+              (click)="setStatusFilter('PENDING')"
+              class="px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer"
+              [class.bg-[#007782]]="statusFilter() === 'PENDING'"
+              [class.text-white]="statusFilter() === 'PENDING'"
+              [class.text-slate-600]="statusFilter() !== 'PENDING'"
+              [class.dark:text-stone-300]="statusFilter() !== 'PENDING'"
+            >
+              Pendientes
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabla responsive -->
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-stone-200/60 dark:divide-white/10 text-left text-sm">
+            <thead class="bg-stone-50/70 dark:bg-[#0f1c20]/70">
+              <tr>
+                <th class="px-5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Prenda / Ítem
+                </th>
+                <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Precio
+                </th>
+                <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Vendedor
+                </th>
+                <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Estado
+                </th>
+                <th class="px-4 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Visibilidad
+                </th>
+                <th class="px-5 py-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-right">
+                  Acciones
+                </th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-200/50 dark:divide-white/5">
+              @if (paginatedProducts().length === 0) {
                 <tr>
-                  <th class="px-4 py-3 text-xs font-semibold uppercase text-slate-500">Prenda</th>
-                  <th class="px-4 py-3 text-xs font-semibold uppercase text-slate-500">Marca / Talla</th>
-                  <th class="px-4 py-3 text-xs font-semibold uppercase text-slate-500">Precio</th>
-                  <th class="px-4 py-3 text-xs font-semibold uppercase text-slate-500">Estado</th>
-                  <th class="px-4 py-3 text-xs font-semibold uppercase text-slate-500 text-right">Moderación</th>
+                  <td colspan="6" class="px-5 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                    No hay prendas que coincidan con el filtro seleccionado.
+                  </td>
                 </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-100">
-                @for (prod of productsStore.products().slice(0, 5); track prod._id || prod.id) {
-                  <tr class="hover:bg-slate-50/60 transition-colors">
-                    <td class="px-4 py-3.5">
-                      <div class="font-medium text-slate-900">{{ prod.title }}</div>
-                      <div class="text-xs text-slate-400 truncate max-w-xs">{{ prod.description }}</div>
+              } @else {
+                @for (item of paginatedProducts(); track item._id || item.id) {
+                  <tr class="hover:bg-stone-50/60 dark:hover:bg-white/5 transition-colors">
+                    <!-- 1. Prenda / Ítem -->
+                    <td class="px-5 py-3.5">
+                      <div class="flex items-center gap-3">
+                        <img
+                          [src]="getThumb(item)"
+                          [alt]="item.title"
+                          class="w-11 h-11 rounded-lg object-cover bg-stone-200 dark:bg-stone-800 shrink-0"
+                        />
+                        <div class="min-w-0">
+                          <p class="font-bold text-slate-900 dark:text-white truncate max-w-[220px]">
+                            {{ item.title }}
+                          </p>
+                          <p class="text-xs text-slate-500 dark:text-slate-400">
+                            Talla {{ item.size || 'Única' }}
+                          </p>
+                        </div>
+                      </div>
                     </td>
-                    <td class="px-4 py-3.5">
-                      <div class="font-medium text-slate-700">{{ prod.brand }}</div>
-                      <div class="text-xs text-slate-400">Talla {{ prod.size }}</div>
+
+                    <!-- 2. Precio -->
+                    <td class="px-4 py-3.5 font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                      {{ item.price | currency: 'EUR' : 'symbol' : '1.2-2' }}
                     </td>
-                    <td class="px-4 py-3.5 font-bold text-slate-900">
-                      {{ prod.price | appCurrency }}
-                    </td>
-                    <td class="px-4 py-3.5">
-                      <app-badge [color]="prod.isActive !== false ? 'emerald' : 'gray'" [dot]="true">
-                        {{ prod.isActive !== false ? 'Activo' : 'Pausado' }}
-                      </app-badge>
-                    </td>
-                    <td class="px-4 py-3.5 text-right">
+
+                    <!-- 3. Vendedor -->
+                    <td class="px-4 py-3.5 whitespace-nowrap">
                       <button
                         type="button"
-                        (click)="productsStore.toggleProductActive(prod._id || prod.id!)"
-                        class="text-xs font-medium px-2.5 py-1 rounded-md border transition-colors"
-                        [class]="prod.isActive !== false ? 'text-amber-700 border-amber-200 bg-amber-50 hover:bg-amber-100' : 'text-emerald-700 border-emerald-200 bg-emerald-50 hover:bg-emerald-100'"
+                        (click)="filterBySeller(getSellerHandle(item))"
+                        class="text-xs font-semibold text-[#007782] dark:text-teal-300 hover:underline cursor-pointer"
                       >
-                        {{ prod.isActive !== false ? 'Desactivar' : 'Activar' }}
+                        &#64;{{ getSellerHandle(item) }}
                       </button>
+                    </td>
+
+                    <!-- 4. Estado -->
+                    <td class="px-4 py-3.5 whitespace-nowrap">
+                      <span
+                        class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold"
+                        [class]="getStatusBadgeClass(item)"
+                      >
+                        {{ getStatusLabel(item) }}
+                      </span>
+                    </td>
+
+                    <!-- 5. Visibilidad / Toggle Switch -->
+                    <td class="px-4 py-3.5 whitespace-nowrap">
+                      <button
+                        type="button"
+                        role="switch"
+                        [attr.aria-checked]="item.isActive !== false"
+                        (click)="toggleActive(item)"
+                        class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer"
+                        [class.bg-[#007782]]="item.isActive !== false"
+                        [class.bg-stone-300]="item.isActive === false"
+                        [class.dark:bg-stone-700]="item.isActive === false"
+                        [title]="item.isActive !== false ? 'Desactivar prenda' : 'Activar prenda'"
+                      >
+                        <span
+                          class="inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform"
+                          [class.translate-x-6]="item.isActive !== false"
+                          [class.translate-x-1]="item.isActive === false"
+                        ></span>
+                      </button>
+                    </td>
+
+                    <!-- 6. Acciones -->
+                    <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                      <div class="inline-flex items-center gap-1.5">
+                        <a
+                          [routerLink]="['/admin/products', item._id || item.id, 'edit']"
+                          class="p-2 rounded-lg text-slate-500 dark:text-stone-300 hover:text-[#007782] dark:hover:text-teal-300 hover:bg-[#007782]/10 transition-colors"
+                          title="Editar prenda"
+                        >
+                          <span class="material-symbols-outlined text-[18px]">edit</span>
+                        </a>
+                        <button
+                          type="button"
+                          (click)="deleteProduct(item)"
+                          class="p-2 rounded-lg text-slate-500 dark:text-stone-300 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                          title="Eliminar prenda"
+                        >
+                          <span class="material-symbols-outlined text-[18px]">delete</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 }
-              </tbody>
-            </table>
-          </div>
+              }
+            </tbody>
+          </table>
         </div>
 
-        <!-- Latest Orders Feed -->
-        <div class="bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col">
-          <div class="p-5 border-b border-slate-100 flex items-center justify-between">
-            <div>
-              <h2 class="text-base font-bold text-slate-900">Últimas Transacciones</h2>
-              <p class="text-xs text-slate-500">Pedidos entre usuarios</p>
-            </div>
-            <a routerLink="/admin/orders" class="text-xs font-semibold text-teal-600 hover:text-teal-700">
-              Ver todas →
-            </a>
-          </div>
+        <!-- Pie de Tabla (Paginación sincronizada con URL) -->
+        <div
+          class="px-5 py-3.5 border-t border-stone-200/60 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400"
+        >
+          <span>Pág {{ page() }} de {{ totalPages() }}</span>
 
-          <div class="p-4 flex-1 space-y-3 overflow-y-auto">
-            @for (order of adminStore.orders(); track order.id) {
-              <div class="p-3 rounded-lg border border-slate-100 hover:border-slate-200 transition-colors bg-slate-50/50">
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-mono font-bold text-teal-700">{{ order.orderNumber }}</span>
-                  <span class="text-xs font-bold text-slate-900">{{ order.totalAmount | appCurrency }}</span>
-                </div>
-                <div class="mt-2 text-xs text-slate-600 flex items-center justify-between">
-                  <span>{{ order.buyerName }} ← {{ order.sellerName }}</span>
-                  <app-badge [color]="getOrderStatusColor(order.status)">
-                    {{ order.status }}
-                  </app-badge>
-                </div>
-                <div class="mt-1 text-[11px] text-slate-400">
-                  {{ order.createdAt | appDate:'relative' }} • {{ order.paymentMethod }}
-                </div>
-              </div>
+          <div class="inline-flex items-center gap-1">
+            <button
+              type="button"
+              [disabled]="page() <= 1"
+              (click)="goToPage(page() - 1)"
+              class="w-8 h-8 rounded-lg flex items-center justify-center border border-stone-200/70 dark:border-white/10 hover:bg-stone-100 dark:hover:bg-white/10 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              aria-label="Página anterior"
+            >
+              <span class="material-symbols-outlined text-[16px]">chevron_left</span>
+            </button>
+
+            @for (p of visiblePages(); track p) {
+              <button
+                type="button"
+                (click)="goToPage(p)"
+                class="w-8 h-8 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                [class.bg-[#007782]]="p === page()"
+                [class.text-white]="p === page()"
+                [class.hover:bg-stone-100]="p !== page()"
+                [class.dark:hover:bg-white/10]="p !== page()"
+              >
+                {{ p }}
+              </button>
             }
+
+            <button
+              type="button"
+              [disabled]="page() >= totalPages()"
+              (click)="goToPage(page() + 1)"
+              class="w-8 h-8 rounded-lg flex items-center justify-center border border-stone-200/70 dark:border-white/10 hover:bg-stone-100 dark:hover:bg-white/10 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              aria-label="Página siguiente"
+            >
+              <span class="material-symbols-outlined text-[16px]">chevron_right</span>
+            </button>
           </div>
         </div>
-      </div>
+      </section>
     </div>
-  `
+  `,
 })
 export class DashboardComponent implements OnInit {
   productsStore = inject(ProductsStore);
   adminStore = inject(AdminStore);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
-  ngOnInit() {
+  readonly pageSize = 8;
+  page = signal<number>(1);
+  searchQuery = signal<string>('');
+  sellerFilter = signal<string>('');
+  statusFilter = signal<QuickStatusFilter>('ALL');
+
+  stats = computed(() => {
+    const total = this.productsStore.totalProductsCount();
+    const active = this.productsStore.activeProductsCount();
+    const pct = total > 0 ? Math.round((active / total) * 100) : 0;
+    const pendingOrders = this.adminStore
+      .orders()
+      .filter((o: any) => o.status === 'PENDING' || o.status === 'PAID').length;
+
+    return {
+      productsGrowth: `${pct}% activas`,
+      newOrders: pendingOrders,
+    };
+  });
+
+  filteredProducts = computed(() => {
+    const q = this.searchQuery().trim().toLowerCase();
+    const seller = this.sellerFilter().trim().toLowerCase();
+    const status = this.statusFilter();
+
+    return this.productsStore.products().filter((item) => {
+      if (status === 'ACTIVE' && item.isActive === false) return false;
+      if (status === 'PENDING' && item.status !== 'reserved' && item.isActive !== false) return false;
+
+      if (seller && this.getSellerHandle(item).toLowerCase() !== seller) {
+        return false;
+      }
+
+      if (q) {
+        const hay = `${item.title} ${item.brand || ''} ${this.getSellerHandle(item)}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+
+      return true;
+    });
+  });
+
+  totalPages = computed(() =>
+    Math.max(1, Math.ceil(this.filteredProducts().length / this.pageSize))
+  );
+
+  paginatedProducts = computed(() => {
+    const current = Math.min(this.page(), this.totalPages());
+    const start = (current - 1) * this.pageSize;
+    return this.filteredProducts().slice(start, start + this.pageSize);
+  });
+
+  visiblePages = computed(() => {
+    const total = this.totalPages();
+    const current = this.page();
+    const start = Math.max(1, current - 2);
+    const end = Math.min(total, start + 4);
+    const pages: number[] = [];
+    for (let i = start; i <= end; i++) pages.push(i);
+    return pages;
+  });
+
+  ngOnInit(): void {
     this.productsStore.loadProducts();
-    this.productsStore.loadDeletedProducts();
     this.adminStore.loadUsers();
+
+    this.route.queryParamMap.subscribe((params) => {
+      const p = Number(params.get('page') || 1);
+      this.page.set(Number.isFinite(p) && p >= 1 ? p : 1);
+      this.searchQuery.set(params.get('search') || '');
+      this.sellerFilter.set(params.get('seller') || '');
+    });
   }
 
-  getOrderStatusColor(status: string): any {
-    switch (status) {
-      case 'delivered': return 'emerald';
-      case 'shipped': return 'blue';
-      case 'paid': return 'teal';
-      case 'pending': return 'warning';
-      case 'cancelled': return 'danger';
-      default: return 'gray';
+  setStatusFilter(filter: QuickStatusFilter): void {
+    this.statusFilter.set(filter);
+    this.goToPage(1);
+  }
+
+  filterBySeller(handle: string): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { seller: handle, page: 1 },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  clearSellerFilter(): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { seller: null, page: 1 },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  goToPage(target: number): void {
+    const clamped = Math.max(1, Math.min(target, this.totalPages()));
+    this.page.set(clamped);
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { page: clamped },
+      queryParamsHandling: 'merge',
+    });
+  }
+
+  getThumb(item: Product): string {
+    return (
+      item.image ||
+      item.images?.[0] ||
+      'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=120&auto=format&fit=crop&q=60'
+    );
+  }
+
+  getSellerHandle(item: any): string {
+    return (
+      item.seller?.username ||
+      item.seller?.profile?.username ||
+      item.sellerName ||
+      'vintod'
+    );
+  }
+
+  getStatusLabel(item: Product): string {
+    if (item.status === 'sold') return 'Vendido';
+    if (item.status === 'reserved') return 'Reservado';
+    return 'Disponible';
+  }
+
+  getStatusBadgeClass(item: Product): string {
+    if (item.status === 'sold') {
+      return 'bg-stone-500/15 text-slate-600 dark:text-slate-400';
     }
+    if (item.status === 'reserved') {
+      return 'bg-amber-500/15 text-amber-700 dark:text-amber-300';
+    }
+    return 'bg-teal-500/15 text-[#007782] dark:text-teal-300';
+  }
+
+  toggleActive(item: Product): void {
+    const id = item._id || item.id;
+    if (!id) return;
+    this.productsStore.toggleProductActive(id);
+  }
+
+  deleteProduct(item: Product): void {
+    const id = item._id || item.id;
+    if (!id) return;
+    Swal.fire({
+      title: '¿Eliminar prenda?',
+      text: `"${item.title}" se enviará a la papelera.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#e11d48',
+    }).then((res) => {
+      if (res.isConfirmed) {
+        this.productsStore.deleteProductData(id);
+      }
+    });
   }
 }
-
