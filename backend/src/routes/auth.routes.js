@@ -29,8 +29,15 @@ const registerLimiter = createAuthLimiter(
   'Demasiados intentos de registro desde esta IP. Inténtalo de nuevo en 15 minutos.'
 );
 
-// Registro atómico con Profile (emite access_token y refresh_token en DB + Cookies)
+// Registro atómico con Profile (envía correo de verificación con IA + Resend)
 router.post('/register', registerLimiter, validate(registerSchema), authCtrl.register);
+
+// Verificación de correo electrónico (enlace mágico)
+router.get('/verify-email', authCtrl.verifyEmail);
+router.post('/verify-email', authCtrl.verifyEmail);
+
+// Reenviar correo de verificación
+router.post('/resend-verification', registerLimiter, authCtrl.resendVerification);
 
 // Login con email + password (emite access_token y refresh_token en DB + Cookies)
 router.post('/login', loginLimiter, validate(loginSchema), authCtrl.login);

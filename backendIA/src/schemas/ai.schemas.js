@@ -53,8 +53,14 @@ const summarizeReviewsSchema = z.object({
     .min(1, 'Se necesita al menos una valoración para generar un resumen'),
 });
 
+const verificationEmailSchema = z.object({
+  username: z.string().min(1, 'El username es obligatorio').max(60),
+  city: z.string().max(80).optional().default(''),
+});
+
 module.exports = {
   askProductSchema,
   askCatalogSchema,
   summarizeReviewsSchema,
+  verificationEmailSchema,
 };

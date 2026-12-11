@@ -212,7 +212,73 @@ Genera el resumen JSON estructurado.`;
   }
 };
 
+/**
+ * Redacta un correo de bienvenida y verificación personalizado con Groq
+ * en tono cercano y editorial de Vintod, con respaldo determinista si falla la IA.
+ */
+const generateVerificationEmail = async ({ username, city = '' }) => {
+  const safeUser = (username || 'usuario').trim();
+  const fallback = {
+    subject: `¡Bienvenido a Vintod, @${safeUser}! Verifica tu correo`,
+    greeting: `Hola @${safeUser},`,
+    body: `¡Qué alegría tenerte en Vintod! Estás a un solo clic de empezar a descubrir moda circular, negociar ofertas y dar una segunda vida a tus prendas${city ? ` desde ${city}` : ''}. Confirma tu dirección de correo electrónico para activar tu cuenta.`,
+    ctaText: 'Verificar mi cuenta',
+    generatedByAi: false,
+  };
+
+  try {
+    const client = getGroqClient();
+    const completion = await client.chat.completions.create({
+      model: DEFAULT_MODEL,
+      temperature: 0.6,
+      max_tokens: 260,
+      messages: [
+        {
+          role: 'system',
+          content:
+            'Eres el redactor de bienvenida de Vintod, un marketplace español de moda circular y segunda mano. ' +
+            'Devuelve EXCLUSIVAMENTE un JSON válido con las claves exactas: "subject", "greeting", "body", "ctaText". ' +
+            'Tono cercano, breve (máximo 2-3 frases en body), en español, sin enlaces inventados ni HTML.',
+        },
+        {
+          role: 'user',
+          content: `Redacta el correo de verificación de cuenta para @${safeUser}${
+            city ? ` (ciudad: ${city})` : ''
+          }. Recuérdale que el enlace caduca en 24 horas.`,
+        },
+      ],
+    });
+
+    const raw = completion.choices?.[0]?.message?.content?.trim() || '';
+    const jsonMatch = raw.match(/\{[\s\S]*\}/);
+    const parsed = jsonMatch ? JSON.parse(jsonMatch[0]) : JSON.parse(raw);
+
+    return {
+      subject:
+        typeof parsed?.subject === 'string' && parsed.subject.trim()
+          ? parsed.subject.trim()
+          : fallback.subject,
+      greeting:
+        typeof parsed?.greeting === 'string' && parsed.greeting.trim()
+          ? parsed.greeting.trim()
+          : fallback.greeting,
+      body:
+        typeof parsed?.body === 'string' && parsed.body.trim()
+          ? parsed.body.trim()
+          : fallback.body,
+      ctaText:
+        typeof parsed?.ctaText === 'string' && parsed.ctaText.trim()
+          ? parsed.ctaText.trim()
+          : fallback.ctaText,
+      generatedByAi: true,
+    };
+  } catch {
+    return fallback;
+  }
+};
+
 module.exports = {
   askAboutProduct,
   summarizeUserReviews,
+  generateVerificationEmail,
 };

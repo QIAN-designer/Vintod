@@ -53,10 +53,15 @@ const register = async (req, res, next) => {
   try {
     const result = await authService.register(req.body);
 
-    setAuthCookies(res, result.accessToken, result.refreshToken);
+    // No emitir cookies hasta que el usuario verifique su correo electrónico
+    if (!result.requiresEmailVerification && result.accessToken) {
+      setAuthCookies(res, result.accessToken, result.refreshToken);
+    }
 
     res.status(201).json({
       success: true,
+      message:
+        'Cuenta creada. Te hemos enviado un correo electrónico para verificar tu cuenta antes de iniciar sesión.',
       data: result,
     });
   } catch (error) {
@@ -167,6 +172,38 @@ const revokeToken = async (req, res, next) => {
   }
 };
 
+const verifyEmail = async (req, res, next) => {
+  try {
+    const token = req.query?.token || req.body?.token || '';
+    const result = await authService.verifyEmail(token);
+
+    res.status(200).json({
+      success: true,
+      message: '¡Correo verificado con éxito! Ya puedes iniciar sesión en Vintod.',
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+const resendVerification = async (req, res, next) => {
+  try {
+    const email = req.body?.email || '';
+    const result = await authService.resendVerificationEmail(email);
+
+    res.status(200).json({
+      success: true,
+      message: result.alreadyVerified
+        ? 'Tu cuenta ya estaba verificada. Puedes iniciar sesión normalmente.'
+        : 'Si el correo está registrado y pendiente de verificación, hemos enviado un nuevo enlace.',
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   ACCESS_COOKIE_NAME,
   REFRESH_COOKIE_NAME,
@@ -175,6 +212,8 @@ module.exports = {
   REFRESH_COOKIE_OPTIONS,
   register,
   login,
+  verifyEmail,
+  resendVerification,
   refresh,
   getMe,
   logout,

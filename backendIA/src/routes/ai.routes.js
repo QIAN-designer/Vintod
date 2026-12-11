@@ -3,7 +3,11 @@ const router = express.Router();
 
 const aiCtrl = require('../ctrls/ai.ctrl');
 const validate = require('../middlewares/validate.middleware');
-const { askProductSchema, summarizeReviewsSchema } = require('../schemas/ai.schemas');
+const {
+  askProductSchema,
+  summarizeReviewsSchema,
+  verificationEmailSchema,
+} = require('../schemas/ai.schemas');
 
 // Healthcheck del servicio de IA
 router.get('/health', aiCtrl.healthCheck);
@@ -16,6 +20,13 @@ router.post(
   '/reviews-summary',
   validate({ body: summarizeReviewsSchema }),
   aiCtrl.summarizeReviews
+);
+
+// Redacción con IA (Groq) del correo de verificación de registro
+router.post(
+  '/verification-email',
+  validate({ body: verificationEmailSchema }),
+  aiCtrl.generateVerificationEmail
 );
 
 module.exports = router;

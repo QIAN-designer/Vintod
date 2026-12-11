@@ -30,13 +30,16 @@ model Role {
 // 2. USUARIOS (Compradores, Vendedores y Administradores)
 // -------------------------------------------------------------
 model User {
-  id            String    @id @default(auto()) @map("_id") @db.ObjectId
-  email         String    @unique
-  password      String
-  isActive      Boolean   @default(true)
-  deletedAt     DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id                           String    @id @default(auto()) @map("_id") @db.ObjectId
+  email                        String    @unique
+  password                     String
+  isActive                     Boolean   @default(true)
+  emailVerified                Boolean   @default(true)
+  emailVerificationTokenHash   String?
+  emailVerificationExpiresAt   DateTime?
+  deletedAt                    DateTime?
+  createdAt                    DateTime  @default(now())
+  updatedAt                    DateTime  @updatedAt
 
   // Clave foranea Role
   roleId        String    @db.ObjectId

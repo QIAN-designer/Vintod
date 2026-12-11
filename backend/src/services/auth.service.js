@@ -1,5 +1,21 @@
+const crypto = require('crypto');
 const AppError = require('./utils/appError');
 const { hashPassword, verifyPassword } = require('../utils/password.util');
+const emailProvider = require('../providers/email.provider');
+
+const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000; // 24 horas
+
+const createVerificationTokenPair = () => {
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+  const expiresAt = new Date(Date.now() + VERIFICATION_TTL_MS);
+  return { rawToken, tokenHash, expiresAt };
+};
+
+const buildVerifyUrl = (rawToken) => {
+  const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:4200').replace(/\/$/, '');
+  return `${frontendUrl}/verify-email?token=${encodeURIComponent(rawToken)}`;
+};
 const {
   generateAccessToken,
   generateRefreshToken,
@@ -40,40 +56,35 @@ const register = async (userData) => {
     userRole = await usersRepo.ensureRole('USER', 'Usuario comprador/vendedor del marketplace');
   }
 
-  // 5. Crear de forma atómica User + Profile
+  // 5. Generar token de verificación (24h) y crear User (emailVerified: false) + Profile
+  const { rawToken, tokenHash, expiresAt: verificationExpiresAt } = createVerificationTokenPair();
+
   const newUser = await usersRepo.createUserWithProfile({
     email,
     password: hashedPassword,
     roleId: userRole.id,
+    emailVerified: false,
+    emailVerificationTokenHash: tokenHash,
+    emailVerificationExpiresAt: verificationExpiresAt,
     profileData: {
       username,
       ...profileDetails,
     },
   });
 
-  const payload = {
-    userId: newUser.id,
-    email: newUser.email,
-    role: newUser.role ? newUser.role.name : 'USER',
-  };
-
-  // 6. Generar Access Token y Refresh Token
-  const accessToken = generateAccessToken(payload);
-  const refreshToken = generateRefreshToken({ userId: newUser.id });
-
-  // 7. Guardar Refresh Token en la BBDD
-  const expiresAt = getTokenExpirationDate(refreshToken, 7);
-  await refreshTokenRepo.createRefreshToken({
-    token: refreshToken,
-    userId: newUser.id,
-    expiresAt,
+  // 6. Enviar correo de verificación redactado con IA (Groq) vía Resend
+  const verifyUrl = buildVerifyUrl(rawToken);
+  const emailDelivery = await emailProvider.sendVerificationEmail({
+    to: newUser.email,
+    username,
+    city: profileDetails.city || '',
+    verifyUrl,
   });
 
   return {
+    requiresEmailVerification: true,
     user: newUser,
-    token: accessToken,
-    accessToken,
-    refreshToken,
+    emailDelivery,
   };
 };
 
@@ -102,6 +113,14 @@ const login = async ({ email, password }) => {
   const isMatch = await verifyPassword(user.password, password);
   if (!isMatch) {
     throw new AppError('Credenciales inválidas', 401);
+  }
+
+  // 4.5 Bloquear inicio de sesión si el correo aún no ha sido verificado
+  if (user.emailVerified === false) {
+    throw new AppError(
+      'Debes verificar tu correo electrónico antes de iniciar sesión. Revisa tu bandeja de entrada o solicita un nuevo enlace.',
+      403
+    );
   }
 
   // 5. Generar Access Token y Refresh Token
@@ -279,9 +298,77 @@ const logout = async ({ accessToken, refreshToken, userId = null }) => {
   };
 };
 
+/**
+ * Verifica el correo electrónico de un usuario a partir del token del enlace mágico.
+ */
+const verifyEmail = async (rawToken) => {
+  const token = typeof rawToken === 'string' ? rawToken.trim() : '';
+  if (!token) {
+    throw new AppError('Token de verificación no proporcionado.', 400);
+  }
+
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const user = await usersRepo.findByVerificationTokenHash(tokenHash);
+
+  if (!user) {
+    throw new AppError('El enlace de verificación es inválido o ya fue utilizado.', 400);
+  }
+
+  if (user.emailVerificationExpiresAt && new Date(user.emailVerificationExpiresAt) < new Date()) {
+    throw new AppError(
+      'El enlace de verificación ha caducado (24 horas). Solicita un nuevo correo de verificación.',
+      400
+    );
+  }
+
+  const verifiedUser = await usersRepo.markEmailAsVerified(user.id);
+  return {
+    verified: true,
+    user: verifiedUser,
+  };
+};
+
+/**
+ * Reenvía un nuevo correo de verificación si la cuenta existe y aún no está verificada.
+ */
+const resendVerificationEmail = async (email) => {
+  const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (!cleanEmail) {
+    throw new AppError('Debes indicar un correo electrónico válido.', 400);
+  }
+
+  const user = await usersRepo.findByEmailWithPassword(cleanEmail);
+  if (!user || user.deletedAt || !user.isActive) {
+    // Respuesta neutra para no enumerar cuentas
+    return { sent: true };
+  }
+
+  if (user.emailVerified !== false) {
+    return { alreadyVerified: true, sent: false };
+  }
+
+  const { rawToken, tokenHash, expiresAt } = createVerificationTokenPair();
+  await usersRepo.updateVerificationToken(user.id, { tokenHash, expiresAt });
+
+  const verifyUrl = buildVerifyUrl(rawToken);
+  const emailDelivery = await emailProvider.sendVerificationEmail({
+    to: user.email,
+    username: user.profile?.username || user.email.split('@')[0],
+    city: user.profile?.city || '',
+    verifyUrl,
+  });
+
+  return {
+    sent: true,
+    emailDelivery,
+  };
+};
+
 module.exports = {
   register,
   login,
+  verifyEmail,
+  resendVerificationEmail,
   refreshSession,
   getMe,
   revoke_token,

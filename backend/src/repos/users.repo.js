@@ -171,12 +171,23 @@ const ensureRole = async (name, description) => {
 /**
  * Crea de forma atómica un User y su Profile
  */
-const createUserWithProfile = async ({ email, password, roleId, profileData }) => {
+const createUserWithProfile = async ({
+  email,
+  password,
+  roleId,
+  profileData,
+  emailVerified = false,
+  emailVerificationTokenHash = null,
+  emailVerificationExpiresAt = null,
+}) => {
   return await prisma.user.create({
     data: {
       email,
       password,
       roleId,
+      emailVerified,
+      emailVerificationTokenHash,
+      emailVerificationExpiresAt,
       profile: {
         create: {
           username: profileData.username,
@@ -187,6 +198,41 @@ const createUserWithProfile = async ({ email, password, roleId, profileData }) =
           postalCode: profileData.postalCode || null,
         },
       },
+    },
+    select: userSafeSelect,
+  });
+};
+
+const findByVerificationTokenHash = async (tokenHash) => {
+  return await prisma.user.findFirst({
+    where: {
+      emailVerificationTokenHash: tokenHash,
+    },
+    include: {
+      role: true,
+      profile: true,
+    },
+  });
+};
+
+const markEmailAsVerified = async (userId) => {
+  return await prisma.user.update({
+    where: { id: userId },
+    data: {
+      emailVerified: true,
+      emailVerificationTokenHash: null,
+      emailVerificationExpiresAt: null,
+    },
+    select: userSafeSelect,
+  });
+};
+
+const updateVerificationToken = async (userId, { tokenHash, expiresAt }) => {
+  return await prisma.user.update({
+    where: { id: userId },
+    data: {
+      emailVerificationTokenHash: tokenHash,
+      emailVerificationExpiresAt: expiresAt,
     },
     select: userSafeSelect,
   });
@@ -253,6 +299,9 @@ module.exports = {
   findRoleByName,
   ensureRole,
   createUserWithProfile,
+  findByVerificationTokenHash,
+  markEmailAsVerified,
+  updateVerificationToken,
   updateStatus,
   updateRole,
   softDelete,
