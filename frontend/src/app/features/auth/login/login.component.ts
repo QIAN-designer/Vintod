@@ -251,6 +251,43 @@ export class LoginComponent {
       error: (err) => {
         this.isLoading.set(false);
         const errorMsg = err.error?.error?.message || err.error?.message || 'Credenciales incorrectas. Verifica tu email y contraseña.';
+        const isUnverified = err.status === 403 && /verificar tu correo/i.test(errorMsg);
+
+        if (isUnverified) {
+          Swal.fire({
+            icon: 'warning',
+            title: 'Correo no verificado',
+            text: errorMsg,
+            showCancelButton: true,
+            confirmButtonColor: '#007782',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: 'Reenviar correo',
+            cancelButtonText: 'Cerrar',
+          }).then((result) => {
+            if (result.isConfirmed) {
+              this.authService.resendVerificationEmail(email).subscribe({
+                next: (res) => {
+                  Swal.fire({
+                    icon: 'success',
+                    title: 'Correo enviado',
+                    text: res?.message || 'Hemos enviado un nuevo enlace de verificación.',
+                    confirmButtonColor: '#007782',
+                  });
+                },
+                error: () => {
+                  Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'No se pudo reenviar el correo. Inténtalo de nuevo más tarde.',
+                    confirmButtonColor: '#007782',
+                  });
+                },
+              });
+            }
+          });
+          return;
+        }
+
         Swal.fire({
           icon: 'error',
           title: 'Error de inicio de sesión',

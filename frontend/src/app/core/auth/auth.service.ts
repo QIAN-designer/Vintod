@@ -55,12 +55,30 @@ export class AuthService {
   register(userData: RegisterData): Observable<AuthApiResponse> {
     return this.http.post<AuthApiResponse>(`${this.baseUrl}/register`, userData, this.httpOptions).pipe(
       tap(response => {
-        if (response.success && response.data) {
-          const token = response.data.accessToken || response.data.token;
-          const user = response.data.user;
-          this.authStore.setSession(token, user, response.data.refreshToken);
+        const data: any = response.data;
+        if (response.success && data && !data.requiresEmailVerification) {
+          const token = data.accessToken || data.token;
+          const user = data.user;
+          if (token && user) {
+            this.authStore.setSession(token, user, data.refreshToken);
+          }
         }
       })
+    );
+  }
+
+  verifyEmail(token: string): Observable<{ success: boolean; message?: string; data?: any }> {
+    return this.http.get<{ success: boolean; message?: string; data?: any }>(
+      `${this.baseUrl}/verify-email`,
+      { params: { token }, withCredentials: true }
+    );
+  }
+
+  resendVerificationEmail(email: string): Observable<{ success: boolean; message?: string; data?: any }> {
+    return this.http.post<{ success: boolean; message?: string; data?: any }>(
+      `${this.baseUrl}/resend-verification`,
+      { email },
+      this.httpOptions
     );
   }
 

@@ -306,12 +306,19 @@ export class RegisterComponent {
         if (response.success) {
           Swal.fire({
             icon: 'success',
-            title: '¡Bienvenido a Vintod!',
-            text: 'Tu cuenta ha sido creada exitosamente.',
-            timer: 1800,
-            showConfirmButton: false
+            title: '¡Revisa tu correo!',
+            html: `
+              <p class="text-sm text-slate-600">
+                Hemos enviado un enlace de verificación a <strong>${email}</strong>.
+              </p>
+              <p class="text-xs text-slate-500 mt-2">
+                Confirma tu correo electrónico (caduca en 24h) para poder iniciar sesión en Vintod.
+              </p>
+            `,
+            confirmButtonColor: '#007782',
+            confirmButtonText: 'Ir a iniciar sesión'
           }).then(() => {
-            this.router.navigate(['/']);
+            this.router.navigate(['/login']);
           });
         }
       },
