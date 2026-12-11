@@ -918,10 +918,44 @@ export class SellProductComponent implements OnInit {
   onSubmit(): void {
     if (this.sellForm.invalid) {
       this.sellForm.markAllAsTouched();
+
+      const fieldLabels: Record<string, string> = {
+        title: 'Título',
+        description: 'Descripción',
+        categoryId: 'Categoría',
+        brandName: 'Marca',
+        size: 'Talla',
+        condition: 'Estado',
+        price: 'Precio',
+      };
+
+      const invalidReasons: string[] = [];
+      for (const [key, label] of Object.entries(fieldLabels)) {
+        const ctrl = this.sellForm.get(key);
+        if (ctrl && ctrl.invalid) {
+          if (ctrl.errors?.['required']) {
+            invalidReasons.push(`${label} (obligatorio)`);
+          } else if (ctrl.errors?.['minlength']) {
+            const req = ctrl.errors['minlength'].requiredLength;
+            invalidReasons.push(`${label} (mínimo ${req} caracteres)`);
+          } else if (ctrl.errors?.['maxlength']) {
+            const req = ctrl.errors['maxlength'].requiredLength;
+            invalidReasons.push(`${label} (máximo ${req} caracteres)`);
+          } else if (ctrl.errors?.['min']) {
+            invalidReasons.push(`${label} (mínimo ${ctrl.errors['min'].min} €)`);
+          } else {
+            invalidReasons.push(label);
+          }
+        }
+      }
+
       Swal.fire({
         icon: 'error',
         title: 'Formulario incompleto',
-        text: 'Por favor, revisa los campos requeridos marcados en rojo.',
+        text:
+          invalidReasons.length > 0
+            ? `Revisa los siguientes campos: ${invalidReasons.join(', ')}.`
+            : 'Por favor, revisa los campos requeridos marcados en rojo.',
         confirmButtonColor: '#007782'
       });
       return;
