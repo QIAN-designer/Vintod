@@ -1,5 +1,6 @@
 const productsRepo = require("../repos/products.repo");
 const categoriesRepo = require("../repos/categories.repo");
+const { prisma } = require("../config/db");
 const AppError = require("./utils/appError");
 
 const getAllProducts = async (query = {}) => {
@@ -158,7 +159,70 @@ const activateProduct = async id => {
     return product;
 };
 
+const assertProductNotInPendingOrder = async (id, actionLabel) => {
+    const product = await prisma.product.findUnique({
+        where: { id },
+        include: { variants: { select: { id: true } } },
+    });
+    if (!product) {
+        throw new AppError("Producto no encontrado", 404);
+    }
+    if (product.status === "reserved") {
+        throw new AppError(
+            `No se puede ${actionLabel} la prenda porque está reservada en un pago en curso.`,
+            409
+        );
+    }
+    const variantIds = product.variants.map(v => v.id);
+    if (variantIds.length > 0) {
+        const pendingCount = await prisma.orderItem.count({
+            where: {
+                variantId: { in: variantIds },
+                order: { status: "PENDING" },
+            },
+        });
+        if (pendingCount > 0) {
+            throw new AppError(
+                `No se puede ${actionLabel} la prenda porque forma parte de un pedido pendiente de pago.`,
+                409
+            );
+        }
+    }
+    return product;
+};
+
+const cleanupOrphanCartItemsForVariants = async variantIds => {
+    if (!variantIds || variantIds.length === 0) return;
+
+    const affectedItems = await prisma.cartItem.findMany({
+        where: { id_variant: { in: variantIds } },
+        select: { id_cart: true },
+    });
+    if (affectedItems.length === 0) return;
+
+    const affectedCartIds = [...new Set(affectedItems.map(i => i.id_cart))];
+
+    await prisma.cartItem.deleteMany({
+        where: { id_variant: { in: variantIds } },
+    });
+
+    for (const cartId of affectedCartIds) {
+        const remaining = await prisma.cartItem.findMany({
+            where: { id_cart: cartId },
+        });
+        const total_items = remaining.reduce((sum, ci) => sum + ci.quantity, 0);
+        const total_price = Number(
+            remaining.reduce((sum, ci) => sum + ci.quantity * ci.price, 0).toFixed(2)
+        );
+        await prisma.cart.update({
+            where: { id: cartId },
+            data: { total_items, total_price },
+        });
+    }
+};
+
 const deactivateProduct = async id => {
+    await assertProductNotInPendingOrder(id, "desactivar");
     const product = await productsRepo.patch(id, { isActive: false });
     if (!product) {
         throw new AppError("Producto no encontrado", 404);
@@ -167,10 +231,13 @@ const deactivateProduct = async id => {
 };
 
 const softDeleteProduct = async id => {
+    const existing = await assertProductNotInPendingOrder(id, "eliminar");
     const product = await productsRepo.softDelete(id);
     if (!product) {
         throw new AppError("Producto no encontrado", 404);
     }
+    const variantIds = existing.variants.map(v => v.id);
+    await cleanupOrphanCartItemsForVariants(variantIds);
     return product;
 };
 
@@ -183,6 +250,36 @@ const getProductBySlug = async slug => {
 };
 
 const restoreProduct = async id => {
+    const existing = await prisma.product.findUnique({
+        where: { id },
+        include: {
+            seller: { select: { id: true, isActive: true, deletedAt: true } },
+            brand: { select: { id: true, isActive: true } },
+            category: { select: { id: true, isActive: true } },
+        },
+    });
+    if (!existing) {
+        throw new AppError("Producto no encontrado o no estaba eliminado", 404);
+    }
+    if (!existing.seller || !existing.seller.isActive || existing.seller.deletedAt) {
+        throw new AppError(
+            "No se puede restaurar la prenda porque su vendedor está eliminado o suspendido.",
+            409
+        );
+    }
+    if (!existing.brand || !existing.brand.isActive) {
+        throw new AppError(
+            "No se puede restaurar la prenda porque su marca ya no está activa.",
+            409
+        );
+    }
+    if (!existing.category || !existing.category.isActive) {
+        throw new AppError(
+            "No se puede restaurar la prenda porque su categoría ya no está activa.",
+            409
+        );
+    }
+
     const product = await productsRepo.restore(id);
     if (!product) {
         throw new AppError("Producto no encontrado o no estaba eliminado", 404);

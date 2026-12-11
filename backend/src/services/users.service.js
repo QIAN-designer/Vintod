@@ -112,11 +112,44 @@ const createUser = async ({ name, email, password = 'Vintod123!', role = 'USER',
   });
 };
 
+const assertNotLastActiveAdmin = async (user) => {
+  if (user.role?.name !== 'ADMIN') return;
+  const activeAdminsCount = await prisma.user.count({
+    where: {
+      isActive: true,
+      OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }],
+      role: { name: 'ADMIN' },
+    },
+  });
+  if (activeAdminsCount <= 1) {
+    throw new AppError(
+      'No se puede eliminar ni desactivar al único administrador activo del sistema.',
+      409
+    );
+  }
+};
+
 const setUserStatus = async (id, isActive) => {
   const user = await usersRepo.findById(id);
   if (!user) {
     throw new AppError('Usuario no encontrado', 404);
   }
+
+  if (isActive === false) {
+    await assertNotLastActiveAdmin(user);
+
+    // Ocultar prendas disponibles del vendedor suspendido para mantener coherencia en catálogo
+    await prisma.product.updateMany({
+      where: {
+        sellerId: id,
+        status: 'available',
+        isActive: true,
+        OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }],
+      },
+      data: { isActive: false },
+    });
+  }
+
   return await usersRepo.updateStatus(id, isActive);
 };
 
@@ -156,6 +189,26 @@ const deleteUser = async (id) => {
 
   if (user.deletedAt) {
     throw new AppError('El usuario ya ha sido eliminado previamente', 400);
+  }
+
+  // Integridad referencial: impedir eliminar al único ADMIN activo
+  await assertNotLastActiveAdmin(user);
+
+  // Integridad referencial: impedir eliminar si el usuario tiene pedidos PENDING en curso
+  const pendingOrdersCount = await prisma.order.count({
+    where: {
+      userId: id,
+      status: 'PENDING',
+    },
+  });
+
+  if (pendingOrdersCount > 0) {
+    throw new AppError(
+      `No se puede eliminar el usuario porque tiene ${pendingOrdersCount} ${
+        pendingOrdersCount === 1 ? 'pedido pendiente de pago' : 'pedidos pendientes de pago'
+      }.`,
+      409
+    );
   }
 
   // Integridad referencial: impedir eliminar si el usuario tiene prendas activas

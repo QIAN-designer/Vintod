@@ -100,6 +100,13 @@ const updateCategory = async (id, data) => {
     if (data.parentId === id) {
       throw new AppError('Una categoría no puede ser su propio padre', 400);
     }
+    const descendantIds = await categoriesRepo.getDescendantIds(id);
+    if (descendantIds.includes(data.parentId)) {
+      throw new AppError(
+        'Integridad jerárquica: no se puede asignar una subcategoría descendiente como padre (crearía un ciclo).',
+        400
+      );
+    }
     const parent = await categoriesRepo.findById(data.parentId);
     if (!parent) {
       throw new AppError('La categoría padre especificada no existe', 404);
