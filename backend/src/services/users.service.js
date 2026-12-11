@@ -158,6 +158,24 @@ const deleteUser = async (id) => {
     throw new AppError('El usuario ya ha sido eliminado previamente', 400);
   }
 
+  // Integridad referencial: impedir eliminar si el usuario tiene prendas activas
+  const activeProductsCount = await prisma.product.count({
+    where: {
+      sellerId: id,
+      isActive: true,
+      OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }],
+    },
+  });
+
+  if (activeProductsCount > 0) {
+    throw new AppError(
+      `No se puede eliminar el usuario porque tiene ${activeProductsCount} ${
+        activeProductsCount === 1 ? 'prenda activa' : 'prendas activas'
+      }. Elimina o desactiva primero sus prendas.`,
+      409
+    );
+  }
+
   return await usersRepo.softDelete(id);
 };
 
